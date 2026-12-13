@@ -4,7 +4,8 @@
 
 # ✦ NODEWORK ✦
 
-### *Connect the dots, build your future.*
+### *Meaningful Links, Zero Noise.*
+**Chart Your Professional Universe.**
 
 <br/>
 
@@ -16,8 +17,7 @@
 
 <br/>
 
-**Nodework** is not another static contact list.  
-It is a **privacy-first, 3D Architectural Glass-Block Personal Networking (CRM) & Live Event Telemetry** app that transforms real-world encounters into a living **Relationship Constellation** — powered by **Astrophysical Stellar Evolution**, **Bilateral Handshakes**, and **Supabase PostgreSQL + Row Level Security**.
+A privacy-first **personal networking app** that turns real-world encounters into lasting professional relationships.
 
 <br/>
 
