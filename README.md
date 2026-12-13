@@ -1,8 +1,5 @@
 <div align="center">
 
-<!-- Logo / Hero Banner -->
-<img src="./assets/nodework-banner.png" alt="Nodework Banner" width="100%" />
-
 <br/>
 
 # ✦ NODEWORK ✦
@@ -11,20 +8,20 @@
 
 <br/>
 
-[![React Native](https://img.shields.io/badge/React_Native-0.76-61DAFB?style=for-the-badge&logo=react&logoColor=white)](https://reactnative.dev/)
-[![Expo](https://img.shields.io/badge/Expo-SDK_52-000020?style=for-the-badge&logo=expo&logoColor=white)](https://expo.dev/)
-[![Firebase](https://img.shields.io/badge/Firebase-Realtime_DB-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)](https://firebase.google.com/)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.x-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
-[![License](https://img.shields.io/badge/License-MIT-50C878?style=for-the-badge)](./LICENSE)
+[![React Native](https://img.shields.io/badge/React_Native-0.88-61DAFB?style=for-the-badge&logo=react&logoColor=white)](https://reactnative.dev/)
+[![Expo](https://img.shields.io/badge/Expo-SDK_58-090E18?style=for-the-badge&logo=expo&logoColor=white)](https://expo.dev/)
+[![Supabase](https://img.shields.io/badge/Supabase-Postgres_%2B_RLS_%2B_Realtime-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
+[![TypeScript](https://img.shields.io/badge/TypeScript-6.x-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
+[![License](https://img.shields.io/badge/License-MIT-A5D8E6?style=for-the-badge)](./LICENSE)
 
 <br/>
 
-**Nodework** is not just another contact list.  
-It is a **privacy-first, next-generation Personal Networking (CRM) assistant** that transforms real-world encounters into a living **Relationship Constellation** — one authentic connection at a time.
+**Nodework** is not another static contact list.  
+It is a **privacy-first, 3D Architectural Glass-Block Personal Networking (CRM) & Live Event Telemetry** app that transforms real-world encounters into a living **Relationship Constellation** — powered by **Astrophysical Stellar Evolution**, **Bilateral Handshakes**, and **Supabase PostgreSQL + Row Level Security**.
 
 <br/>
 
-[Features](#-core-features) · [Philosophy](#-the-nodework-philosophy) · [UI/UX](#-uiux-concept--design-language) · [Tech Stack](#-tech-stack--architecture) · [Get Started](#-setup--installation) · [Roadmap](#-future-work--roadmap)
+[Overview](#-project-overview--motivation) · [Philosophy](#-the-nodework-philosophy) · [Stellar Progression](#-astrophysical-stellar-evolution--event-arena) · [Core Modules](#-core-features--modules) · [Design System](#-uiux-3d-architectural-glass-block--dual-mode-theme) · [Tech Stack](#-tech-stack--architecture) · [Setup](#-setup--installation)
 
 <br/>
 
@@ -38,21 +35,19 @@ It is a **privacy-first, next-generation Personal Networking (CRM) assistant** t
 
 > *"Your network is your net worth."* — **Porter Gale**
 
-In a hyper-connected digital world, we paradoxically struggle to maintain the connections that matter most — the ones forged **face-to-face**. Existing platforms like LinkedIn encourage shallow, one-click connections with strangers, reducing networking to a vanity metric.
+In a hyper-connected digital world, we struggle most to nurture the relationships forged **face-to-face**. Traditional social networks encourage one-click vanity connections with strangers, burying real encounters inside noisy feeds and 500-row contact lists.
 
-**Nodework** was born from a simple but powerful belief:
+**Nodework** is built on a clear belief:
 
-> 🎯 **Networking isn't just for C-level executives.** It's for classmates who will co-found startups, professors who will write life-changing recommendations, and every visionary individual — because **everyone is a potential future leader.**
+> 🎯 **Networking isn't just for C-level executives.** It is for classmates who will co-found startups, professors who will mentor breakthroughs, and every visionary individual — because **everyone is a potential future leader.**
 
-Nodework reimagines how we capture, nurture, and visualize our personal networks by combining:
-
-| Challenge | Nodework's Answer |
+| Challenge | Nodework's Solution |
 |:---|:---|
-| 🔇 Contacts get lost in a 500-entry phone list | **Focus Network** — an orbital, interactive constellation view |
-| 🤝 Connections are one-sided and superficial | **Mutual Authentication** — connections only form with real-time, mutual consent |
-| 📝 We forget *how* and *where* we met someone | **Relationship Timeline** — auto-tagged memories with GPS, photos & voice memos |
-| 👻 Relationships go cold over time | **Smart Follow-Up Engine** — AI-powered nudges to keep bonds alive |
-| 🔓 Private notes leak to the other party | **Collaborative + Private Data Architecture** — shared memories, private thoughts |
+| 🔇 Contacts get lost in flat alphabetical lists | **Focus Constellation** — an interactive orbital star-chart with animated vector locking |
+| 🤝 Connections are unilateral & superficial | **Bilateral Handshake Protocol** — connections form ONLY with mutual QR / 6-digit code approval |
+| 📝 Context fades after conferences & meetups | **Relationship Timeline + Hardware Capture** — auto GPS venue tags, OCR card reader & 15s voice memos |
+| 🔓 Personal notes shouldn't leak to peers | **Collaborative vs. Strictly Private Data Planes** enforced by PostgreSQL Row Level Security (RLS) |
+| 🧊 Breaking the ice at summits is intimidating | **Event Arena & Stellar Evolution** — isolated per-event rooms, live role radar, crowd verification & astrophysical tiers |
 
 <br/>
 
@@ -62,40 +57,44 @@ Nodework reimagines how we capture, nurture, and visualize our personal networks
 
 ## 🧬 The "Nodework" Philosophy
 
-<div align="center">
-
 ```
-                          ┌──────────────────────────────────┐
-                          │       🔐  PRIVACY FIRST          │
-                          │                                  │
-                          │  No search. No discovery.        │
-                          │  No one-sided follows.           │
-                          │                                  │
-                          │  Connections form ONLY through   │
-                          │  mutual, real-world interaction. │
-                          └──────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────┐
+│                     🔐  PRIVACY BY DESIGN                      │
+│                                                                │
+│   No username search. No cold requests. No one-sided follows.  │
+│                                                                │
+│   A Node forms ONLY through real-time, bilateral consent       │
+│   (Dynamic QR Scan or 6-Digit Shared Handshake Code).          │
+└────────────────────────────────────────────────────────────────┘
 ```
 
-</div>
+### Collaborative vs. Strictly Private Data Architecture
 
-### 🤝 Authentic Connection Protocol
+When two users complete a mutual handshake, Nodework enforces a strict database-level separation via **Supabase Row Level Security (RLS)**:
 
-Unlike traditional social platforms where anyone can find and follow you, Nodework enforces a **bilateral handshake** — a connection (a "Node") is established **only** when both parties simultaneously verify each other through one of three methods:
+```
+┌────────────────────────────────────────────────────────────────┐
+│                   🤝 SHARED DATA PLANE                         │
+│             public.connections (RLS: participant A/B)          │
+│                                                                │
+│   📸 Mutual meeting photos (shared-photos bucket)              │
+│   📍 Auto-tagged GPS location & meeting context                │
+│   📜 Shared Relationship Timeline milestones                   │
+│   💬 1-on-1 Direct Chat & Verified Contact Payloads            │
+└────────────────────────────────────────────────────────────────┘
 
-| Method | How It Works | Use Case |
-|:---:|:---|:---|
-| 📱 **QR Code** | Both users open Nodework, one displays a dynamic QR code, the other scans it | Conferences, meetups, classrooms |
-| 📶 **NFC Tap** | Devices are tapped together, triggering a mutual handshake | Quick 1-on-1 introductions |
-| 🔗 **Shared Code** | A unique 6-digit code is exchanged verbally and entered by both parties | When cameras/NFC aren't convenient |
-
-> [!IMPORTANT]
-> **No connection can ever be formed unilaterally.** There is no "Add Friend" button, no username search, no email lookup. If you didn't meet them in person (or in a direct, private conversation), they don't belong in your constellation. This is by design.
-
-### 🌟 Why This Matters
-
-- **Quality over Quantity**: Every node in your constellation represents a *real* interaction.
-- **Trust by Default**: Both parties have explicitly opted in — there are no ghost followers.
-- **Context Preservation**: Because connections are forged in-person, the *where*, *when*, and *why* are captured at the moment of connection.
+┌──────────────────────────────┐  ┌──────────────────────────────┐
+│   🔒 YOUR PRIVATE VAULT      │  │   🔒 THEIR PRIVATE VAULT     │
+│  public.private_notes (RLS)  │  │  public.private_notes (RLS)  │
+│                              │  │                              │
+│  💭 Personal notes           │  │  💭 Personal notes           │
+│  🎙️ 15s Private audio memos  │  │  🎙️ 15s Private audio memos  │
+│  ✨ Inspiration quotes       │  │  ✨ Inspiration quotes       │
+│  🏷️ Private tags & priority  │  │  🏷️ Private tags & priority  │
+│                              │  │                              │
+│  Visible ONLY to auth.uid()  │  │  Visible ONLY to auth.uid()  │
+└──────────────────────────────┘  └──────────────────────────────┘
+```
 
 <br/>
 
@@ -103,109 +102,73 @@ Unlike traditional social platforms where anyone can find and follow you, Nodewo
 
 <br/>
 
-## 🚀 Core Features
+## 🌌 Astrophysical Stellar Evolution & Event Arena
 
-### 1. 🤝 Collaborative & Private Data Spaces
+Instead of arbitrary game badges, Nodework models networking progression on **real-world astrophysical stellar evolution (surface temperature & luminosity spectrum)**. Users begin in a warm, low-pressure orbit and ascend toward luminous pearl white and glacier blue-white as they cultivate authentic relationships.
 
-When two users connect, Nodework creates a **shared data plane** synced via Firebase Realtime Database, alongside a **private local layer** for personal notes.
+### 5-Tier Stellar Spectrum (`src/constants/stellarTiers.ts`)
 
-<div align="center">
+| Tier | Stellar Class | Score Range | Role Tag | Spectrum | Simulated Temp |
+|:---:|:---|:---:|:---|:---:|:---:|
+| **01** | **Red Dwarf** | `0 – 49 PTS` | `EARLY ORBITER` | `#D98A8C` Soft Terracotta | `< 3,500 K` · M-Class |
+| **02** | **Orange Star** | `50 – 149 PTS` | `ACTIVE ORBITER` | `#E5A97B` Warm Apricot | `3,500 K – 5,000 K` · K-Class |
+| **03** | **Yellow Star** | `150 – 299 PTS` | `CONNECTOR NODE` | `#EAD298` Champagne Gold | `5,000 K – 6,000 K` · G-Class |
+| **04** | **White Star** | `300 – 599 PTS` | `ECOSYSTEM RESONATOR` | `#F4F7F6` Pearl Alabaster | `7,500 K – 10,000 K` · A-Class |
+| **05** | **Blue-White Giant** | `600+ PTS` | `SYSTEM ARCHITECT` | `#A5D8E6` Glacier Ice | `> 30,000 K` · O/B-Class |
+
+### Transparent Scoring Engine (`src/utils/scoringEngine.ts`)
 
 ```
-┌─────────────────────────────────────────────────────────┐
-│                   SHARED DATA PLANE                     │
-│              (Firebase Realtime Database)                │
-│                                                         │
-│   📸 Mutual photos taken at the moment of meeting       │
-│   📍 Where you met (auto-tagged GPS location)           │
-│   📅 When you met (timestamp)                           │
-│   🏷️  Shared tags & context labels                      │
-│                                                         │
-│        ┌─── Synced across both users' devices ───┐      │
-└────────┴─────────────────────────────────────────┴──────┘
-
-┌──────────────────────┐    ┌──────────────────────┐
-│   🔒 YOUR PRIVATE    │    │   🔒 THEIR PRIVATE   │
-│       SPACE          │    │       SPACE           │
-│                      │    │                       │
-│ 💭 Personal notes    │    │ 💭 Personal notes     │
-│ 🎙️ Voice memos      │    │ 🎙️ Voice memos       │
-│ ✨ Inspiration quotes│    │ ✨ Inspiration quotes │
-│ 🏷️ Private tags      │    │ 🏷️ Private tags       │
-│                      │    │                       │
-│  Only YOU can see    │    │  Only THEY can see    │
-│  this data.          │    │  this data.           │
-└──────────────────────┘    └──────────────────────┘
+Encounter Score = (10 Base PTS × Role Multiplier) + Depth Bonuses
 ```
 
-</div>
+- **Role Multipliers** *(auto-detected from OCR card or profile title)*:
+  - `Peer / Student` → **`x1.0`** (`#D98A8C`)
+  - `Senior / Expert` → **`x1.5`** (`#E5A97B`)
+  - `Leadership / Academia` *(Director, VP, Manager, Prof., Dr.)* → **`x2.0`** (`#EAD298`)
+  - `C-Level / Founder` *(CEO, CTO, CFO, Founder, Co-Founder)* → **`x3.0`** (`#A5D8E6`)
+- **Relationship Depth Bonuses** *(prevents passive card hoarding)*:
+  - 📸 Shared Photo Added: **`+15 PTS`**
+  - 🎙️ Audio Memo Recorded: **`+10 PTS`**
+  - 💭 Personal Note / Insight: **`+5 PTS`**
+- **Example:** Student connects with a CTO + Shared Photo + Audio Memo → **`(10 × 3.0) + 15 + 10 = 55 PTS`**.
 
-> [!NOTE]
-> Shared data (photos, meeting location, date) appears identically on both users' screens. Private data (notes, voice memos, quotes) is **never** transmitted to the other party — it stays encrypted on the owner's device and their authenticated Firebase private namespace.
+### Isolated Event Arenas & Fairness Protocol
+- **Per-Event Isolation:** Small campus meetups and large tech summits live in separate `events/{id}` arenas so leaderboards stay fair.
+- **Live Role Radar & GPS Check-In:** Discover nearby events via Haversine GPS distance, preview live attendee breakdown (*e.g., 18 C-Level, 34 Leaders*), and check in with a **`GPS & SESSION VERIFIED`** badge.
+- **Crowd-Verified Presence:** Attendees can verify peers at the same event (*"11 Confirmed · 9 Networked"*) and earn community verification points.
+- **Anti-Spam Locks:**
+  1. **Hash Re-Scan Lock:** Contact `email`/`phone` hashed per `eventId` so re-scanning yields `0` duplicate points.
+  2. **Single Encounter Cap:** Maximum `1` base score per unique person per event.
+  3. **Privacy-Preserving Leaderboard:** Only scores, ranks, and counts are public — **never** who you connected with or your private notes.
+
+<br/>
 
 ---
 
-### 2. 📜 Relationship Timeline
+<br/>
 
-Instead of a flat, static contact form, each person's detail screen features a **vertical, scrollable timeline** chronicling your entire history with them:
+## 🚀 Core Features & Modules
 
-```
-    ┃
-    ┃   📍 May 2026 — "Met at the Tech Summit in Istanbul"
-    ┃       └─ 📸 Photo together at the keynote stage
-    ┃
-    ┃   ☕ June 2026 — "First coffee catch-up"
-    ┃       └─ 🎙️ Voice memo: "Great ideas about AI startups"
-    ┃
-    ┃   💼 August 2026 — "Collaborated on hackathon project"
-    ┃       └─ 💭 Note: "Excellent problem-solver, frontend expert"
-    ┃
-    ┃   🎉 October 2026 — "Attended their product launch"
-    ┃       └─ 📸 Group photo with the team
-    ┃
-    ┃   🔔 November 2026 — ⏰ Upcoming: 6-month anniversary!
-    ┃       └─ "Send a message to keep the bond alive"
-    ┃
-    ▼
-```
-
-Each timeline entry is auto-stamped and can include photos, notes, voice memos, or system-generated milestones.
-
----
-
-### 3. 📷🎙️📍 Sensor & Hardware Integration
-
-Nodework leverages the device's full hardware capabilities to create a seamless, context-rich experience:
-
-| Sensor / Hardware | Feature | Implementation |
-|:---:|:---|:---|
-| 📷 **Camera + OCR** | **Business Card / Badge Reader** — Point your camera at a name badge or business card, and Nodework auto-extracts name, title, company, email, and phone using Optical Character Recognition. | `expo-camera` + ML Kit / Tesseract.js |
-| 🎙️ **Microphone** | **Quick Audio Memos** — Record 10–15 second voice snapshots right on a contact's profile. Perfect for jotting down first impressions or key conversation points hands-free. | `expo-av` (Audio Recording API) |
-| 📍 **GPS** | **Auto Location Tagging** — When a new connection is formed, Nodework silently captures the device's current location and reverse-geocodes it into a human-readable place name (e.g., *"Starbucks, Kadıköy, Istanbul"*). | `expo-location` + Reverse Geocoding API |
-| 📶 **NFC** | **Tap-to-Connect** — Establish a mutual connection by simply tapping two phones together. | `react-native-nfc-manager` |
-| 📱 **QR Scanner** | **Scan-to-Connect** — Generate and scan dynamic QR codes for mutual authentication. | `expo-barcode-scanner` |
-
-> [!TIP]
-> All sensor permissions are requested **just-in-time** (only when the feature is actively used) and follow a graceful degradation pattern — if a sensor is unavailable or permission is denied, Nodework falls back to manual input without breaking the workflow.
-
----
-
-### 4. 🔔 Smart Calendar & Follow-Up Reminders
-
-Nodework proactively helps you nurture your relationships with intelligent, context-aware notifications:
-
-| Reminder Type | Example Notification |
+| Module | Highlights |
 |:---|:---|
-| 🎂 **Milestone Anniversary** | *"It's been exactly 6 months since you met Ahmet — why not drop him a message?"* |
-| 📅 **Upcoming Meeting** | *"Reminder: You have a coffee scheduled with Mehmet tomorrow at 3 PM."* |
-| 🔗 **LinkedIn Nudge** | *"Ayşe just posted a career update — check it out and congratulate her!"* |
-| ❄️ **Cold Connection Alert** | *"You haven't interacted with Emre in 90 days. Want to send a quick hello?"* |
-| 🌱 **New Connection Follow-Up** | *"You met Zeynep 3 days ago. Now is a great time to follow up!"* |
+| 🪐 **Focus Constellation** (`(tabs)/index.tsx`) | Interactive orbital star-chart with your profile at center, 7–8 priority nodes orbiting, smooth **Lavender → Mint** vector animation on tap, and a frosted Bottom Sheet drawer with 1-tap `Direct Chat` & `Exchange ID`. |
+| 📰 **Orbit Feed** (`(tabs)/feed.tsx`) | LinkedIn-style social updates inside 3D Glass-Block cards with corner-framed conference photos, photo composer, and minimalist `Resonate`, `Comment`, and `Link Orbit` actions. |
+| 📡 **Event Arena** (`(tabs)/arena.tsx`) | Live GPS event discovery, active check-in HUD, role breakdown radar, 3D `TierProgressionCard`, `ScoreBreakdownSheet`, per-event Leaderboard, Crowd Verification Radar, and 5-second **Lilac Glass-Block Toast** on leave. |
+| 🔗 **Connect Hub** (`(tabs)/connect.tsx`) | Dynamic QR generator & `CameraView` scanner, 6-digit bilateral code handshake with 5-minute TTL, and **OCR.space Business Card / Name Badge Scanner** with automatic seniority scoring. |
+| 💬 **Direct Chat & Contact Payloads** (`chat/[id].tsx`) | 1-on-1 frosted glass chat with inline **Verified Contact Payload Cards** (1-tap copy Phone, Email, LinkedIn/Portfolio, and Event Met Context) plus inline photo sharing. |
+| 📜 **Relationship Dossier** (`contact/[id].tsx`) | Full-screen contact view separating `SHARED` vs. `PRIVATE` timeline events, **15-second Quick Audio Memo Recorder** (`expo-audio`), personal notes, inspiration quotes, and local follow-up notification scheduling. |
+| 👤 **Operator Profile** (`(tabs)/profile.tsx`) | **Neutral View ↔ Adaptive Tier Glow** live theme toggle, Hero 3D Stellar Progression card, avatar upload, verified contact status, and system diagnostics. |
 
-Reminders are powered by a configurable engine that considers:
-- **Relationship strength score** (based on interaction frequency)
-- **Time decay** (days since last interaction)
-- **User-defined priority tags** (e.g., "Mentor", "Collaborator", "Friend")
+### Hardware & Sensor Integrations
+
+| Hardware / API | Purpose | Package |
+|:---:|:---|:---|
+| 📷 **Camera + OCR** | QR handshake scanning + Business Card / Badge text extraction | `expo-camera`, `expo-image-picker`, OCR.space API |
+| 🎙️ **Microphone** | 10–15s private voice memos stored in private Storage bucket | `expo-audio` |
+| 📍 **GPS + Geocoding** | Automatic *"Where we met"* tagging & 500m Event Arena geofence verification | `expo-location` |
+| 🔔 **Local Notifications** | Smart follow-up reminders (3-day, 6-month milestone, LinkedIn nudges) | `expo-notifications`, `expo-linking` |
+| 📳 **Haptics** | Tactile feedback on constellation vector lock, resonates & theme switches | `expo-haptics` |
 
 <br/>
 
@@ -213,101 +176,20 @@ Reminders are powered by a configurable engine that considers:
 
 <br/>
 
-## 🎨 UI/UX Concept & Design Language
+## 🎨 UI/UX: 3D Architectural Glass-Block & Dual-Mode Theme
 
-### Color Palette
+Nodework implements a **3D Architectural Glass-Block (Cam Tuğla)** design system over a deep midnight-slate cosmos (`#090E18` → `#11192A`):
 
-<div align="center">
-
-| Role | Color | Hex | Symbolism |
-|:---:|:---:|:---:|:---|
-| 🖤 **Background** | Deep Black | `#0A0A0A` | Depth, focus, elegance |
-| 💚 **Primary Accent** | Emerald Green | `#50C878` | Trust, growth, prosperity |
-| 🧡 **Action Accent** | Vivid Orange | `#FF6B35` | Energy, action, warmth |
-| 🤍 **Text** | Pure White | `#FFFFFF` | Clarity, readability |
-| 🩶 **Secondary Text** | Soft Gray | `#8A8A8A` | Subtlety, hierarchy |
-
-</div>
-
-### Focus Network — The Constellation View
-
-The home screen abandons the boring, scrollable contact list in favor of an **orbital constellation** — a living, breathing visualization of your most active relationships.
-
-<div align="center">
-
-```
-                         ╭──────╮
-                    ╭────┤ Node ├────╮
-                    │    ╰──────╯    │
-               ╭────┴──╮       ╭──┴────╮
-               │ Node  │       │ Node  │
-               ╰────┬──╯       ╰──┬────╯
-                    │    ╭──────╮    │
-                    │  ╭─┤  YOU ├─╮  │
-                    │  │ ╰──────╯ │  │
-               ╭────┴──╮       ╭──┴────╮
-               │ Node  │       │ Node  │
-               ╰────┬──╯       ╰──┬────╯
-                    │    ╭──────╮    │
-                    ╰────┤ Node ├────╯
-                         ╰──────╯
-```
-
-</div>
-
-**How it works:**
-
-1. **Your profile photo** sits at the center — the gravitational anchor of your constellation.
-2. **7–8 priority contacts** orbit around you, displayed as circular profile photo nodes.
-3. Nodes **pulse gently** to indicate relationship warmth (brighter = more recent interaction).
-4. **Tapping a node** triggers a stunning connection animation:
-
-### ✨ The Connection Animation Sequence
-
-```
-Step 1:  User taps an orbiting Node
-         ┌─────────────────────────────────────┐
-         │           ◯        ◯                │
-         │       ◯      ●(YOU)     ◯           │
-         │           ◯    👆   ◯               │
-         │              (TAP!)                  │
-         └─────────────────────────────────────┘
-
-Step 2:  An orange connection line extends from center → tapped node (1 sec)
-         ┌─────────────────────────────────────┐
-         │           ◯        ◯                │
-         │       ◯      ●━━━━━━◉              │
-         │           ◯        ◯                │
-         │          (🟠 orange line animates)   │
-         └─────────────────────────────────────┘
-
-Step 3:  The tapped profile rises as a half-circle Bottom Sheet
-         ┌─────────────────────────────────────┐
-         │       (Constellation fades up)      │
-         │                                      │
-         ├═══════════════════════════════════════┤
-         │  ╭──────────────────────────────╮    │
-         │  │  📸  Ahmet Yılmaz            │    │
-         │  │  "Met at Tech Summit"        │    │
-         │  │  ▼ Swipe down for full view  │    │
-         │  ╰──────────────────────────────╯    │
-         └─────────────────────────────────────┘
-
-Step 4:  Swipe down → Full-screen profile with Shared Element Transition
-         ┌─────────────────────────────────────┐
-         │  📸  Ahmet Yılmaz                   │
-         │  ───────────────────────────────    │
-         │  📜 Timeline  │  💭 Notes  │ 🎙️ Memo│
-         │  ───────────────────────────────    │
-         │  📍 May 2026 · Tech Summit, IST    │
-         │  ☕ Jun 2026 · Coffee catch-up      │
-         │  💼 Aug 2026 · Hackathon collab     │
-         │  ...                                │
-         └─────────────────────────────────────┘
-```
-
-> [!NOTE]
-> A traditional **search bar and scrollable list** is always accessible from the bottom navigation tab for users who prefer conventional contact browsing.
+- **3D Glass-Block Cards (`GlassBlockCard.tsx`):** `expo-blur` (`intensity: 45`, `tint="dark"`), `1.5px` specular outer rim (`16px` radius), `3px` recessed refractive channel, `1px` inner frosted hairline (`12px` radius), and diagonal SVG glass sheen gradient.
+- **Volumetric 3D Satin Planets (`StellarPlanetOrb.tsx`):** Top-left directional radial shading, clipped atmospheric bands, depth-layered translucent rings (back + front arcs), and **3-layer optical orbital axis dots**.
+- **Dual-Mode Theme Engine (`useThemeStore.ts` + `useActiveTheme.ts`):**
+  - **Mode A — Neutral Minimalist Pearl-Silver (Default):** Calm monochrome silver-slate glass across all screens regardless of rank.
+  - **Mode B — Adaptive Tier Glow (Optional Toggle):** Glass bevels, planet atmosphere, avatar rings, progress bar, and active tab tints dynamically shift to match your current Stellar Tier.
+  - **Global Separation Rule:** Unselected tabs & general accents remain in **Muted Steel Slate (`#5C82A6`)** so Tier 05 Glacier Ice Blue (`#A5D8E6`) stays exclusive.
+- **2-State Node Color System:**
+  - `nodeDefault`: **`#C4B5FD`** (Soft Lavender Mist) for resting orbit dots & constellation vectors.
+  - `nodeSelected`: **`#6EE7B7`** (Luminous Mint) with `#FFFFFF` `4px` inner core and 25% soft radial glow when tapped/inspected.
+- **Typography:** `SpaceGrotesk_700Bold` (`-0.5` tracking) for headings & planet titles; `JetBrainsMono_400Regular` (`tabular-nums`) for scores, temperatures, timestamps, and contact numbers.
 
 <br/>
 
@@ -317,189 +199,15 @@ Step 4:  Swipe down → Full-screen profile with Shared Element Transition
 
 ## 🛠 Tech Stack & Architecture
 
-<div align="center">
-
-| Layer | Technology | Purpose |
-|:---:|:---|:---|
-| 📱 **Frontend** | React Native + Expo (SDK 52) | Cross-platform mobile UI |
-| 🎨 **UI Framework** | React Native Reanimated + Gesture Handler | Constellation animations & transitions |
-| 🔥 **Backend** | Firebase | Auth, Realtime DB, Cloud Functions, Storage |
-| 🗃️ **Shared Database** | Firebase Realtime Database | Collaborative data sync (mutual photos, meeting info) |
-| 🔒 **Private Storage** | Firebase Auth-scoped paths + AsyncStorage | Encrypted personal notes, voice memos |
-| 🧠 **OCR Engine** | Google ML Kit / Tesseract.js | Business card & badge text extraction |
-| 📍 **Location** | Expo Location API + Reverse Geocoding | Auto location tagging on connection |
-| 🎙️ **Audio** | Expo AV | Voice memo recording & playback |
-| 📷 **Camera** | Expo Camera + Barcode Scanner | QR code scanning, photo capture, card reading |
-| 📶 **NFC** | react-native-nfc-manager | Tap-to-connect functionality |
-| 🔔 **Notifications** | Expo Notifications + Firebase Cloud Messaging | Smart follow-up reminders |
-| 🧪 **Language** | TypeScript | Type-safe development |
-| 🔀 **Version Control** | Git + GitHub | Source code management & collaboration |
-
-</div>
-
-### Architecture Diagram
-
-```
-┌──────────────────────────────────────────────────────────────┐
-│                        📱 CLIENT (Expo)                      │
-│                                                              │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌──────────────┐ │
-│  │ Focus    │  │ Profile  │  │ Timeline │  │ Connection   │ │
-│  │ Network  │  │ Detail   │  │ View     │  │ Handshake    │ │
-│  │ (Home)   │  │ Screen   │  │ Screen   │  │ (QR/NFC/Code)│ │
-│  └────┬─────┘  └────┬─────┘  └────┬─────┘  └──────┬───────┘ │
-│       │              │             │               │         │
-│       └──────────────┴─────────────┴───────────────┘         │
-│                          │                                   │
-│              ┌───────────┴───────────┐                       │
-│              │   State Management    │                       │
-│              │  (Context / Zustand)  │                       │
-│              └───────────┬───────────┘                       │
-│                          │                                   │
-│          ┌───────────────┼───────────────┐                   │
-│          │               │               │                   │
-│   ┌──────┴──────┐ ┌──────┴──────┐ ┌─────┴──────┐           │
-│   │ Hardware    │ │ Firebase    │ │ Local      │           │
-│   │ Services    │ │ SDK         │ │ Storage    │           │
-│   │ (Camera,   │ │ (Auth, DB,  │ │ (Async     │           │
-│   │  Mic, GPS, │ │  Storage,   │ │  Storage)  │           │
-│   │  NFC)      │ │  FCM)       │ │            │           │
-│   └─────────────┘ └──────┬──────┘ └────────────┘           │
-│                          │                                   │
-└──────────────────────────┼───────────────────────────────────┘
-                           │
-                    ┌──────┴──────┐
-                    │  ☁️ FIREBASE  │
-                    │   BACKEND   │
-                    │             │
-                    │ ┌─────────┐ │
-                    │ │  Auth   │ │
-                    │ ├─────────┤ │
-                    │ │Realtime │ │
-                    │ │   DB    │ │
-                    │ ├─────────┤ │
-                    │ │ Cloud   │ │
-                    │ │Storage  │ │
-                    │ ├─────────┤ │
-                    │ │ Cloud   │ │
-                    │ │Functions│ │
-                    │ └─────────┘ │
-                    └─────────────┘
-```
-
-### Database Schema — Collaborative vs. Private
-
-```
-firebase-realtime-db/
-│
-├── connections/
-│   └── {connectionId}/                    # 🤝 SHARED (both users see this)
-│       ├── participants: [uid_A, uid_B]
-│       ├── created_at: "2026-05-15T14:30:00Z"
-│       ├── meeting_location: "Tech Summit, Istanbul"
-│       ├── meeting_coordinates: {lat, lng}
-│       ├── shared_photos: [url1, url2]
-│       └── shared_tags: ["conference", "tech"]
-│
-├── users/
-│   └── {userId}/
-│       ├── profile/                       # 👤 Public profile info
-│       │   ├── display_name
-│       │   ├── photo_url
-│       │   ├── title
-│       │   └── company
-│       │
-│       └── private_notes/                 # 🔒 PRIVATE (only this user)
-│           └── {connectionId}/
-│               ├── personal_notes: "..."
-│               ├── voice_memos: [audio_url1, ...]
-│               ├── inspiration_quotes: ["..."]
-│               └── private_tags: ["mentor", "follow-up"]
-```
-
-<br/>
-
----
-
-<br/>
-
-## ⚡ Setup & Installation
-
-### Prerequisites
-
-| Tool | Version | Install |
-|:---|:---|:---|
-| Node.js | ≥ 18.x | [nodejs.org](https://nodejs.org/) |
-| npm / yarn | Latest | Comes with Node.js |
-| Expo CLI | Latest | `npm install -g expo-cli` |
-| Git | ≥ 2.x | [git-scm.com](https://git-scm.com/) |
-| Expo Go App | Latest | [App Store](https://apps.apple.com/app/expo-go/id982107779) / [Play Store](https://play.google.com/store/apps/details?id=host.exp.exponent) |
-
-### Quick Start
-
-```bash
-# 1. Clone the repository
-git clone https://github.com/your-username/nodework.git
-cd nodework
-
-# 2. Install dependencies
-npm install
-
-# 3. Set up environment variables
-cp .env.example .env
-# Edit .env with your Firebase configuration:
-#   FIREBASE_API_KEY=your_api_key
-#   FIREBASE_AUTH_DOMAIN=your_project.firebaseapp.com
-#   FIREBASE_DATABASE_URL=https://your_project.firebaseio.com
-#   FIREBASE_PROJECT_ID=your_project_id
-#   FIREBASE_STORAGE_BUCKET=your_project.appspot.com
-
-# 4. Start the development server
-npx expo start
-
-# 5. Scan the QR code with Expo Go (Android) or Camera app (iOS)
-```
-
-### Firebase Setup
-
-1. Create a new project at [Firebase Console](https://console.firebase.google.com/)
-2. Enable **Authentication** (Email/Password + Google Sign-In)
-3. Enable **Realtime Database** and deploy the security rules from [`firebase/database.rules.json`](./firebase/database.rules.json)
-4. Enable **Cloud Storage** for photo and voice memo uploads
-5. Copy your Firebase config into the `.env` file
-
-> [!WARNING]
-> Never commit your `.env` file or Firebase service account keys to version control. The `.gitignore` file is pre-configured to exclude these sensitive files.
-
-<br/>
-
----
-
-<br/>
-
-## 🗺️ Future Work / Roadmap
-
-<div align="center">
-
-| Phase | Feature | Status |
-|:---:|:---|:---:|
-| **v1.0** | Core constellation view & connection handshake (QR + Code) | ✅ Current |
-| **v1.0** | Collaborative & private data architecture | ✅ Current |
-| **v1.0** | Relationship timeline | ✅ Current |
-| **v1.0** | Camera OCR business card reader | ✅ Current |
-| **v1.0** | Voice memo recording | ✅ Current |
-| **v1.0** | GPS auto-tagging | ✅ Current |
-| **v1.1** | NFC tap-to-connect | 🔜 Next |
-| **v1.1** | Smart follow-up reminder engine | 🔜 Next |
-| **v1.2** | LinkedIn deep-link integration for nudges | 📋 Planned |
-| **v1.2** | Relationship strength scoring algorithm | 📋 Planned |
-| **v2.0** | Multi-device sync & web dashboard | 💡 Exploring |
-| **v2.0** | AI-powered conversation starters | 💡 Exploring |
-| **v2.0** | Group constellation clusters (e.g., "Hackathon Team") | 💡 Exploring |
-| **v3.0** | End-to-end encrypted private notes | 🔮 Vision |
-| **v3.0** | AR constellation overlay (view your network in AR) | 🔮 Vision |
-
-</div>
+| Layer | Technology |
+|:---|:---|
+| **Mobile Framework** | React Native `0.88` + Expo `SDK 58` + Expo Router |
+| **Language** | TypeScript `6.x` (strict mode, `0` type errors) |
+| **Backend & Database** | **Supabase** — PostgreSQL, Row Level Security (RLS), Supabase Realtime |
+| **Authentication & Storage** | Supabase Auth (`AsyncStorage` session persistence) + Supabase Storage (`avatars`, `shared-photos`, `private-audio-memos`) |
+| **State Management** | Zustand (`useAuthStore`, `useNetworkStore`, `useEventArenaStore`, `useThemeStore`) |
+| **Graphics & Motion** | `react-native-svg`, `expo-blur`, `react-native-reanimated`, `react-native-gesture-handler`, `@gorhom/bottom-sheet`, `lucide-react-native` |
+| **OCR Engine** | OCR.space API (Engine 2, TR/EN heuristic business card parser) |
 
 <br/>
 
@@ -510,36 +218,40 @@ npx expo start
 ## 📂 Project Structure
 
 ```
-nodework/
-├── app/                          # Expo Router screens
-│   ├── (tabs)/                   # Tab navigation
-│   │   ├── index.tsx             # Focus Network (Constellation Home)
-│   │   ├── contacts.tsx          # Traditional contact list & search
-│   │   ├── connect.tsx           # New connection screen (QR / NFC / Code)
-│   │   └── profile.tsx           # User profile & settings
-│   └── contact/
-│       └── [id].tsx              # Contact detail with timeline
-├── components/
-│   ├── constellation/            # Orbital node rendering & animations
-│   ├── timeline/                 # Relationship timeline components
-│   ├── connection/               # QR, NFC, code handshake UI
-│   └── common/                   # Shared UI elements
-├── services/
-│   ├── firebase.ts               # Firebase initialization & helpers
-│   ├── ocr.ts                    # Business card OCR processing
-│   ├── location.ts               # GPS & reverse geocoding
-│   ├── audio.ts                  # Voice memo recording & playback
-│   └── notifications.ts         # Smart reminder scheduling
-├── hooks/                        # Custom React hooks
-├── context/                      # React Context providers
-├── utils/                        # Utility functions & helpers
-├── constants/                    # Theme colors, config values
-├── assets/                       # Images, fonts, icons
-├── firebase/
-│   └── database.rules.json       # Firebase security rules
-├── app.json                      # Expo configuration
-├── tsconfig.json                 # TypeScript configuration
-├── .env.example                  # Environment variable template
+Nodework/
+├── GEMINI.md                                  # Design system specification
+├── supabase/
+│   └── schema.sql                             # Full PostgreSQL schema, RLS, Storage & Realtime
+├── src/
+│   ├── app/                                   # Expo Router screens
+│   │   ├── _layout.tsx                        # Root layout, font loader & auto Demo/Supabase boot
+│   │   ├── (auth)/login.tsx                   # Sign In / Create Node + Instant Demo Console
+│   │   ├── (tabs)/
+│   │   │   ├── _layout.tsx                    # 5-tab bar (Focus, Feed, Events, Connect, Profile)
+│   │   │   ├── index.tsx                      # Focus Constellation + Bottom Sheet drawer
+│   │   │   ├── feed.tsx                       # Orbit Feed (LinkedIn-style updates + photos)
+│   │   │   ├── arena.tsx                      # Event Arena (GPS check-in, Leaderboard, Verify, Toast)
+│   │   │   ├── connect.tsx                    # QR Handshake, 6-Digit Code & OCR Card Scanner
+│   │   │   ├── contacts.tsx                   # Searchable Nodes & OCR Cards Directory
+│   │   │   └── profile.tsx                    # Dual-Mode Theme Toggle, Tier Card & Operator Profile
+│   │   ├── chat/[id].tsx                      # 1-on-1 Direct Chat & Verified Contact Payloads
+│   │   └── contact/[id].tsx                   # Full Relationship Dossier (Timeline, Vault, Audio)
+│   ├── components/
+│   │   ├── ui/                                # GlassBlockCard, CosmosBackdrop, LilacGlassToast, etc.
+│   │   ├── stellar/                           # StellarPlanetOrb, TierProgressionCard, ScoreBreakdownSheet
+│   │   └── constellation/                     # ConstellationCanvas (2-State Lavender -> Mint vectors)
+│   ├── constants/stellarTiers.ts              # 5-Tier Astrophysical Spectrum config
+│   ├── utils/                                 # scoringEngine.ts & calculateNetworkScore.ts
+│   ├── services/                              # supabase, auth, connection, privateData, handshake,
+│   │                                          # eventArena, feed, chat, location, audio, ocr, notifications
+│   ├── store/                                 # Zustand stores (Auth, Network, EventArena, Theme)
+│   ├── hooks/                                 # useActiveTheme, useEventArena, useConnectionDetail,
+│   │                                          # useHandshake, useAudioMemoRecorder, useOCRScanner
+│   ├── theme/theme.ts                         # Colors, typography, glass & 2-state node tokens
+│   ├── types/models.ts                        # Domain TypeScript interfaces
+│   └── data/demoData.ts                       # Rich mock telemetry dataset for instant preview
+├── .env.example                               # Supabase & OCR.space environment template
+├── app.json                                   # Expo SDK 58 config & hardware permissions
 └── package.json
 ```
 
@@ -549,15 +261,43 @@ nodework/
 
 <br/>
 
-## 👤 Author
+## ⚡ Setup & Installation
 
-<div align="center">
+### 1. Clone & Install
 
-Developed with ❤️ as a **Final Project** for the **Mobile Application Development** course.
+```bash
+git clone https://github.com/beyzaanacoglu/nodework.git
+cd nodework
+npm install --legacy-peer-deps
+```
 
-**Fall 2026 · 3rd Year · Computer Science**
+### 2. Instant Preview (Demo Telemetry Mode — No Keys Required)
 
-</div>
+If `.env` is empty, Nodework automatically boots into **Mock / Demo Telemetry Mode** with 8 orbiting Focus nodes, a live Event Arena (18 C-Levels), Leaderboard, Orbit Feed, Direct Chat with Verified Contact Payloads, and 3D Stellar Evolution planets:
+
+```bash
+npx expo start
+```
+
+Scan the QR code with **Expo Go** (Android) or **Camera** (iOS), or run `npx expo start --web` for a quick browser preview.
+
+### 3. Connect Live Supabase Backend (~2 Minutes, Free Tier)
+
+1. Create a free project at [supabase.com](https://supabase.com/).
+2. Open **SQL Editor → New Query**, paste the entire [`supabase/schema.sql`](./supabase/schema.sql), and click **Run** (creates all 15 tables, RLS policies, Storage buckets, and Realtime publications).
+3. Copy `.env.example` to `.env` and fill in your credentials from **Project Settings → API** (plus your free key from [ocr.space/ocrapi/freekey](https://ocr.space/ocrapi/freekey)):
+
+```env
+EXPO_PUBLIC_SUPABASE_URL=https://your-project-ref.supabase.co
+EXPO_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
+EXPO_PUBLIC_OCR_SPACE_API_KEY=your_ocr_space_api_key
+```
+
+4. Restart Expo with cache clear:
+
+```bash
+npx expo start -c
+```
 
 <br/>
 
@@ -565,19 +305,29 @@ Developed with ❤️ as a **Final Project** for the **Mobile Application Develo
 
 <br/>
 
-<div align="center">
+## 🗺️ Roadmap
 
-<img src="https://img.shields.io/badge/Made_with-React_Native-61DAFB?style=flat-square&logo=react" />
-<img src="https://img.shields.io/badge/Powered_by-Firebase-FFCA28?style=flat-square&logo=firebase" />
-<img src="https://img.shields.io/badge/Built_with-Expo-000020?style=flat-square&logo=expo" />
-<img src="https://img.shields.io/badge/Written_in-TypeScript-3178C6?style=flat-square&logo=typescript" />
-
-<br/><br/>
-
-**✦ Nodework** — *Because every handshake is the first line of a story yet to be written.*
+| Phase | Milestone | Status |
+|:---:|:---|:---:|
+| **v1.0** | 3D Architectural Glass-Block UI + Dual-Mode Theme Engine | ✅ Completed |
+| **v1.0** | Focus Constellation + 2-State Optical Node System (`#C4B5FD` → `#6EE7B7`) | ✅ Completed |
+| **v1.0** | 5-Tier Astrophysical Stellar Evolution + Anti-Spam Scoring Engine | ✅ Completed |
+| **v1.0** | Event Arena (GPS Check-In, Role Radar, Crowd Verification, Lilac Toast) | ✅ Completed |
+| **v1.0** | Orbit Feed + Direct Chat with Verified Contact Payloads | ✅ Completed |
+| **v1.0** | Supabase PostgreSQL + RLS + Realtime + Storage Migration | ✅ Completed |
+| **v1.0** | Camera QR/OCR, 15s Audio Memos, GPS Tagging & Local Notifications | ✅ Completed |
+| **v1.1** | NFC Tap-to-Connect (EAS Development Build) | 🔜 Next |
+| **v1.2** | End-to-End Encrypted Private Vault & AI Conversation Starters | 📋 Planned |
+| **v2.0** | AR Constellation Spatial Overlay | 🔮 Vision |
 
 <br/>
 
-⭐ Star this repository if you believe in authentic networking.
+---
+
+<div align="center">
+
+Developed with ❤️ as a **Final Project** for **Mobile Application Development** (3rd Year).
+
+**✦ Nodework** — *Because every handshake is the first line of a story yet to be written.*
 
 </div>
