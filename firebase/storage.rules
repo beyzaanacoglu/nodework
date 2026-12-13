@@ -1,0 +1,23 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    // Publicly readable by signed-in users, writable only by the profile owner
+    match /users/{uid}/avatar/{fileName} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == uid
+                   && request.resource.size < 5 * 1024 * 1024;
+    }
+
+    // Strictly PRIVATE audio memos — only the owner can read or write
+    match /users/{uid}/audio_memos/{connectionId}/{fileName} {
+      allow read, write: if request.auth != null && request.auth.uid == uid
+                         && request.resource.size < 10 * 1024 * 1024;
+    }
+
+    // Shared meeting photos — authenticated users (scoped by connectionId)
+    match /connections/{connectionId}/photos/{fileName} {
+      allow read, write: if request.auth != null
+                         && request.resource.size < 10 * 1024 * 1024;
+    }
+  }
+}

@@ -1,0 +1,70 @@
+{
+  "rules": {
+    "users": {
+      "$uid": {
+        "profile": {
+          ".read": "auth != null",
+          ".write": "auth != null && auth.uid === $uid"
+        },
+        "connection_index": {
+          ".read": "auth != null && auth.uid === $uid",
+          "$connectionId": {
+            ".write": "auth != null && (auth.uid === $uid || root.child('connections/' + $connectionId + '/participants/' + auth.uid).val() === true)"
+          }
+        },
+        "private_notes": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid"
+        },
+        "scanned_contacts": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid"
+        },
+        "reminders": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid"
+        },
+        "focus_pins": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid"
+        },
+        "active_event_id": {
+          ".read": "auth != null && auth.uid === $uid",
+          ".write": "auth != null && auth.uid === $uid"
+        }
+      }
+    },
+    "connections": {
+      "$connectionId": {
+        ".read": "auth != null && data.child('participants/' + auth.uid).val() === true",
+        ".write": "auth != null && (data.child('participants/' + auth.uid).val() === true || newData.child('participants/' + auth.uid).val() === true)"
+      }
+    },
+    "handshake_sessions": {
+      ".indexOn": ["code", "expiresAt"],
+      "$sessionId": {
+        ".read": "auth != null",
+        ".write": "auth != null && (!data.exists() || data.child('initiatorUid').val() === auth.uid || data.child('responderUid').val() === auth.uid || !data.child('responderUid').exists())"
+      }
+    },
+    "events": {
+      ".indexOn": ["code", "endsAt"],
+      "$eventId": {
+        ".read": "auth != null",
+        ".write": "auth != null",
+        "leaderboard": {
+          "$uid": {
+            ".read": "auth != null",
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        },
+        "scanned_hashes": {
+          "$uid": {
+            ".read": "auth != null && auth.uid === $uid",
+            ".write": "auth != null && auth.uid === $uid"
+          }
+        }
+      }
+    }
+  }
+}
