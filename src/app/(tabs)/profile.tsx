@@ -15,12 +15,14 @@ import {
   Palette,
   Phone,
   Radio,
+  RotateCcw,
   ShieldCheck,
 } from 'lucide-react-native';
 import { colors, fonts, radii, spacing, typography } from '../../theme/theme';
 import {
   CosmosBackdrop,
   GlassBlockCard,
+  LilacGlassToast,
   OrbitalAvatar,
   TelemetryBadge,
   TelemetryButton,
@@ -31,6 +33,7 @@ import { useEventArena } from '../../hooks/useEventArena';
 import { useEventArenaStore } from '../../store/useEventArenaStore';
 import { useThemeStore } from '../../store/useThemeStore';
 import { useActiveTheme } from '../../hooks/useActiveTheme';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { isSupabaseConfigured } from '../../services/supabase';
 import { isOCRConfigured } from '../../services/ocrService';
 import { ScoreBreakdownSheet, TierProgressionCard } from '../../components/stellar';
@@ -43,6 +46,7 @@ export default function ProfileScreen() {
   const updateProfile = useAuthStore((s) => s.updateProfile);
   const uploadAvatar = useAuthStore((s) => s.uploadAvatar);
   const signOut = useAuthStore((s) => s.signOut);
+  const resetDemoData = useAuthStore((s) => s.resetDemoData);
   const { myLeaderboardEntry, myCheckIn } = useEventArena();
   const pastEvents = useEventArenaStore((s) => s.pastEvents);
   const refreshPastEvents = useEventArenaStore((s) => s.refreshPastEvents);
@@ -50,6 +54,7 @@ export default function ProfileScreen() {
   const useAdaptiveTierTheme = useThemeStore((s) => s.useAdaptiveTierTheme);
   const toggleAdaptiveTierTheme = useThemeStore((s) => s.toggleAdaptiveTierTheme);
   const active = useActiveTheme();
+  const layout = useResponsiveLayout();
 
   const [displayName, setDisplayName] = useState(profile?.displayName ?? '');
   const [title, setTitle] = useState(profile?.title ?? '');
@@ -58,6 +63,7 @@ export default function ProfileScreen() {
   const [linkedinUrl, setLinkedinUrl] = useState(profile?.linkedinUrl ?? '');
   const [saving, setSaving] = useState(false);
   const [breakdownOpen, setBreakdownOpen] = useState(false);
+  const [saveToastMessage, setSaveToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
     setDisplayName(profile?.displayName ?? '');
@@ -78,19 +84,97 @@ export default function ProfileScreen() {
   };
 
   const handleSave = async () => {
+    const cleanName = displayName.normalize('NFC').trim();
+    const cleanTitle = title.normalize('NFC').trim();
+    const cleanCompany = company.normalize('NFC').trim();
+    const cleanPhone = phone.normalize('NFC').trim();
+    const cleanLinkedin = linkedinUrl.normalize('NFC').trim();
+
+    if (!cleanName) {
+      Alert.alert('Name Required', 'Please enter a valid full name.');
+      return;
+    }
+
     if (isDemoMode) {
+      const currentUid = profile?.uid;
       useAuthStore.setState((s) => ({
         profile: s.profile
-          ? { ...s.profile, displayName, title, company, phone, linkedinUrl }
+          ? {
+              ...s.profile,
+              displayName: cleanName,
+              title: cleanTitle,
+              company: cleanCompany,
+              phone: cleanPhone,
+              linkedinUrl: cleanLinkedin,
+              updatedAt: Date.now(),
+            }
           : null,
       }));
-      Alert.alert('Updated (Demo)', 'Operator profile telemetry updated.');
+
+      if (currentUid) {
+        useEventArenaStore.setState((arena) => {
+          const updateLb = (list: typeof arena.leaderboard) =>
+            list.map((entry) =>
+              entry.uid === currentUid ? { ...entry, displayName: cleanName } : entry
+            );
+          const updateCi = (list: typeof arena.checkIns) =>
+            list.map((ci) =>
+              ci.uid === currentUid
+                ? { ...ci, displayName: cleanName, title: cleanTitle, company: cleanCompany }
+                : ci
+            );
+
+          const nextCache = Object.fromEntries(
+            Object.entries(arena.roomCacheByEventId).map(([evId, room]) => [
+              evId,
+              {
+                ...room,
+                leaderboard: updateLb(room.leaderboard),
+                checkIns: updateCi(room.checkIns),
+              },
+            ])
+          );
+
+          const nextFeed = Object.fromEntries(
+            Object.entries(arena.demoFeedPostsByEventId).map(([evId, posts]) => [
+              evId,
+              posts.map((p) =>
+                p.authorUid === currentUid
+                  ? {
+                      ...p,
+                      authorName: cleanName,
+                      authorTitle: cleanTitle,
+                      authorCompany: cleanCompany,
+                    }
+                  : p
+              ),
+            ])
+          );
+
+          return {
+            leaderboard: updateLb(arena.leaderboard),
+            checkIns: updateCi(arena.checkIns),
+            roomCacheByEventId: nextCache,
+            demoFeedPostsByEventId: nextFeed,
+          };
+        });
+      }
+
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setSaveToastMessage('Profile updated.');
       return;
     }
     setSaving(true);
     try {
-      await updateProfile({ displayName, title, company, phone, linkedinUrl });
-      Alert.alert('Saved', 'Profile updated.');
+      await updateProfile({
+        displayName: cleanName,
+        title: cleanTitle,
+        company: cleanCompany,
+        phone: cleanPhone,
+        linkedinUrl: cleanLinkedin,
+      });
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setSaveToastMessage('Profile saved.');
     } catch (err) {
       Alert.alert('Error', err instanceof Error ? err.message : 'Update failed.');
     } finally {
@@ -120,7 +204,19 @@ export default function ProfileScreen() {
   return (
     <CosmosBackdrop>
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            {
+              paddingHorizontal: layout.horizontalPadding,
+              paddingBottom: layout.tabScrollBottomPadding,
+              maxWidth: layout.contentMaxWidth,
+              width: '100%',
+              alignSelf: 'center',
+            },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
           {/* Top Header: Display Name, Tier Tag & Dual-Mode Theme Toggle */}
           <View style={styles.header}>
             <View style={{ flex: 1 }}>
@@ -292,9 +388,27 @@ export default function ProfileScreen() {
           <GlassBlockCard>
             <View style={{ gap: spacing.md }}>
               <Text style={typography.telemetryLabel}>IDENTITY PARAMETERS</Text>
-              <TelemetryInput label="FULL NAME" value={displayName} onChangeText={setDisplayName} />
-              <TelemetryInput label="ROLE / TITLE" value={title} onChangeText={setTitle} />
-              <TelemetryInput label="UNIVERSITY / COMPANY" value={company} onChangeText={setCompany} />
+              <TelemetryInput
+                label="FULL NAME"
+                value={displayName}
+                onChangeText={setDisplayName}
+                keyboardType="default"
+                autoCorrect={false}
+              />
+              <TelemetryInput
+                label="ROLE / TITLE"
+                value={title}
+                onChangeText={setTitle}
+                keyboardType="default"
+                autoCorrect={false}
+              />
+              <TelemetryInput
+                label="UNIVERSITY / COMPANY"
+                value={company}
+                onChangeText={setCompany}
+                keyboardType="default"
+                autoCorrect={false}
+              />
               <TelemetryInput
                 label="VERIFIED PHONE"
                 value={phone}
@@ -335,6 +449,19 @@ export default function ProfileScreen() {
             </View>
           </GlassBlockCard>
 
+          {isDemoMode ? (
+            <TelemetryButton
+              label="RESET DEMO DATA"
+              onPress={() => {
+                resetDemoData()
+                  .then(() => Alert.alert('Demo Reset', 'Demo state restored to defaults.'))
+                  .catch(() => {});
+              }}
+              variant="carbon"
+              icon={<RotateCcw size={14} color={colors.textSecondary} />}
+            />
+          ) : null}
+
           <TelemetryButton
             label={isDemoMode ? 'EXIT DEMO CONSOLE' : 'SIGN OUT'}
             onPress={signOut}
@@ -348,6 +475,13 @@ export default function ProfileScreen() {
           currentScore={myLeaderboardEntry?.score ?? 0}
           onClose={() => setBreakdownOpen(false)}
         />
+
+        <LilacGlassToast
+          visible={Boolean(saveToastMessage)}
+          message={saveToastMessage ?? ''}
+          durationMs={3500}
+          onDismiss={() => setSaveToastMessage(null)}
+        />
       </SafeAreaView>
     </CosmosBackdrop>
   );
@@ -355,7 +489,7 @@ export default function ProfileScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
+  scroll: { paddingTop: spacing.md, gap: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   themeToggleRow: {
     flexDirection: 'row',

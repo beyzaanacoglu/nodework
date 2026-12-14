@@ -35,20 +35,22 @@ import {
   TelemetryModal,
 } from '../../components/ui';
 import { useEventArena } from '../../hooks/useEventArena';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useEventArenaStore } from '../../store/useEventArenaStore';
 import { getTierMeta } from '../../services/eventArenaService';
 import {
   ScoreBreakdownSheet,
-  StellarPlanetOrb,
   TierProgressionCard,
 } from '../../components/stellar';
+import { TelemetryLeaderboardView } from '../../components/leaderboard/TelemetryLeaderboardView';
 
 type ArenaTab = 'leaderboard' | 'verify' | 'discover';
 
 export default function EventArenaScreen() {
   const isDemoMode = useAuthStore((s) => s.isDemoMode);
   const profile = useAuthStore((s) => s.profile);
+  const layout = useResponsiveLayout();
   const {
     activeEvent,
     leaderboard,
@@ -115,8 +117,71 @@ export default function EventArenaScreen() {
   const handleCreateEvent = async () => {
     if (!newEventName.trim()) return;
     if (isDemoMode) {
+      const now = Date.now();
+      const trimmedName = newEventName.trim();
+      const codePrefix = trimmedName
+        .replace(/[^a-zA-Z0-9]/g, '')
+        .toUpperCase()
+        .slice(0, 6);
+      const code = `${codePrefix || 'NODE'}${Math.floor(10 + Math.random() * 90)}`;
+      const createdEvent = {
+        id: `demo_event_${now}`,
+        code,
+        name: trimmedName,
+        description: 'Live demo event arena created from your device.',
+        venueName: newEventVenue.trim() || 'Current GPS Venue',
+        city: 'Istanbul',
+        geofenceRadiusMeters: 500,
+        startsAt: now,
+        endsAt: now + 8 * 3_600_000,
+        createdBy: profile?.uid ?? 'demo_user_01',
+        attendeeCount: 1,
+        roleBreakdown: { c_level: 0, leadership: 0, senior: 0, peer: 1 },
+        createdAt: now,
+      };
+
+      const state = useEventArenaStore.getState();
+      useEventArenaStore.setState({
+        nearbyEvents: [
+          { event: createdEvent, distanceMeters: 0, isWithinGeofence: true },
+          ...state.nearbyEvents,
+        ],
+      });
+      state.enterDemoEvent(createdEvent, {
+        leaderboard: [
+          {
+            uid: profile?.uid ?? 'demo_user_01',
+            displayName: profile?.displayName ?? 'Beyza Kaya',
+            photoUrl: profile?.photoUrl,
+            score: 0,
+            tier: 'red_dwarf',
+            connectionsCount: 0,
+            cLevelCount: 0,
+            updatedAt: now,
+          },
+        ],
+        checkIns: [
+          {
+            uid: profile?.uid ?? 'demo_user_01',
+            displayName: profile?.displayName ?? 'Beyza Kaya',
+            photoUrl: profile?.photoUrl,
+            title: profile?.title,
+            company: profile?.company,
+            seniority: 'peer',
+            checkedInAt: now,
+            gpsVerified: true,
+            peerConfirmationsCount: 0,
+            networkedCount: 0,
+            isCrowdVerified: false,
+          },
+        ],
+        verifiedCards: [],
+      });
+
+      setNewEventName('');
+      setNewEventVenue('');
       setCreateModalOpen(false);
-      Alert.alert('Demo Mode', `Created live arena "${newEventName.trim()}" at your GPS location.`);
+      setTab('leaderboard');
       return;
     }
     try {
@@ -173,12 +238,28 @@ export default function EventArenaScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scroll,
+          {
+            paddingHorizontal: layout.horizontalPadding,
+            paddingBottom: layout.tabScrollBottomPadding,
+            maxWidth: layout.contentMaxWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         {/* Header */}
         <View style={styles.header}>
-          <View>
-            <Text style={typography.telemetryLabel}>EVENT ARENA // LIVE TELEMETRY</Text>
-            <Text style={typography.h1}>Summit Arena</Text>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={typography.telemetryLabel} numberOfLines={1}>
+              EVENT ARENA // LIVE TELEMETRY
+            </Text>
+            <Text style={typography.h1} numberOfLines={1}>
+              Summit Arena
+            </Text>
           </View>
           <View style={styles.headerActions}>
             <TelemetryButton
@@ -309,47 +390,8 @@ export default function EventArenaScreen() {
           ))}
         </View>
 
-        {/* Tab 1: Isolated Per-Event Leaderboard */}
-        {tab === 'leaderboard' ? (
-          <View style={{ gap: spacing.sm }}>
-            {leaderboard.map((entry, idx) => {
-              const isMe = entry.uid === profile?.uid;
-              const tierColor = telemetryRankColors[entry.tier];
-              return (
-                <TelemetryCard
-                  key={entry.uid}
-                  accent={isMe ? 'cyan' : idx === 0 ? 'crimson' : 'titanium'}
-                  padded={false}
-                >
-                  <View style={styles.lbRow}>
-                    <Text style={[styles.rankNum, idx === 0 && { color: colors.accentCrimson }]}>
-                      {String(idx + 1).padStart(2, '0')}
-                    </Text>
-                    <StellarPlanetOrb tierId={entry.tier} size={42} />
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <View style={styles.inlineRow}>
-                        <Text style={typography.planetTitle} numberOfLines={1}>
-                          {entry.displayName}
-                        </Text>
-                        {isMe ? <TelemetryBadge label="YOU" tone="cyan" /> : null}
-                      </View>
-                      <Text style={typography.telemetryMeta}>
-                        {entry.connectionsCount} NODES · {entry.cLevelCount} C-LVL ·{' '}
-                        {getTierMeta(entry.score).label.toUpperCase()}
-                      </Text>
-                    </View>
-                    <View style={styles.scoreCol}>
-                      <Trophy size={12} color={tierColor} />
-                      <Text style={[typography.telemetryValue, { color: tierColor }]}>
-                        {entry.score}
-                      </Text>
-                    </View>
-                  </View>
-                </TelemetryCard>
-              );
-            })}
-          </View>
-        ) : null}
+        {/* Tab 1: Telemetry Leaderboard & Animated Tier Badge Evolution */}
+        {tab === 'leaderboard' ? <TelemetryLeaderboardView /> : null}
 
         {/* Tab 2: Crowd Verification Radar ("Bu kişi kesinlikle burada!") */}
         {tab === 'verify' ? (
@@ -565,8 +607,8 @@ export default function EventArenaScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bgObsidian },
-  scroll: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  scroll: { paddingTop: spacing.md, gap: spacing.md },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   headerActions: { flexDirection: 'row', gap: spacing.xs },
   eventTopRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   liveRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },

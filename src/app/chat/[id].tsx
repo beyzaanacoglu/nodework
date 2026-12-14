@@ -38,9 +38,12 @@ import {
 import { useNetworkStore } from '../../store/useNetworkStore';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useActiveTheme } from '../../hooks/useActiveTheme';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { openLinkedInProfile } from '../../services/notificationService';
 import { isSupabaseConfigured } from '../../services/supabase';
 import { sendDirectMessage, subscribeToDirectMessages } from '../../services/chatService';
+import { loadDemoChatMessages, saveDemoChatMessages } from '../../utils/demoPersistence';
+import { formatProvenanceBadge } from '../../utils/qrParser';
 
 interface ContactPayload {
   fullName: string;
@@ -77,6 +80,7 @@ export default function DirectChatScreen() {
   const isDemoMode = useAuthStore((s) => s.isDemoMode);
   const allNodes = useNetworkStore((s) => s.allNodes);
   const active = useActiveTheme();
+  const layout = useResponsiveLayout();
 
   const node = useMemo(
     () => allNodes.find((n) => n.connectionId === id) ?? allNodes[0] ?? null,
@@ -143,6 +147,32 @@ export default function DirectChatScreen() {
     ];
   });
 
+  // Hydrate persisted Demo Mode chat messages for this connection
+  useEffect(() => {
+    if (!isDemoMode || !node?.connectionId) return;
+    let cancelled = false;
+    loadDemoChatMessages<ChatMessage>(node.connectionId)
+      .then((saved) => {
+        if (!cancelled && saved && saved.length > 0) {
+          setMessages(saved);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [isDemoMode, node?.connectionId]);
+
+  const appendDemoMessage = (msg: ChatMessage) => {
+    setMessages((prev) => {
+      const next = [...prev, msg];
+      if (isDemoMode && node?.connectionId) {
+        saveDemoChatMessages(node.connectionId, next).catch(() => {});
+      }
+      return next;
+    });
+  };
+
   const sortedMessages = useMemo(
     () => [...messages].sort((a, b) => a.createdAt - b.createdAt),
     [messages]
@@ -167,16 +197,13 @@ export default function DirectChatScreen() {
       return;
     }
     const createdAt = Date.now();
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: `msg_${createdAt}`,
-        sender: 'me',
-        text,
-        createdAt,
-        timestamp: formatMessageTime(createdAt),
-      },
-    ]);
+    appendDemoMessage({
+      id: `msg_${createdAt}`,
+      sender: 'me',
+      text,
+      createdAt,
+      timestamp: formatMessageTime(createdAt),
+    });
   };
 
   const handleSendMyPayload = async () => {
@@ -200,16 +227,13 @@ export default function DirectChatScreen() {
       return;
     }
     const createdAt = Date.now();
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: `payload_${createdAt}`,
-        sender: 'me',
-        contactPayload: payload,
-        createdAt,
-        timestamp: formatMessageTime(createdAt),
-      },
-    ]);
+    appendDemoMessage({
+      id: `payload_${createdAt}`,
+      sender: 'me',
+      contactPayload: payload,
+      createdAt,
+      timestamp: formatMessageTime(createdAt),
+    });
   };
 
   const handleSendPhoto = async () => {
@@ -229,16 +253,13 @@ export default function DirectChatScreen() {
       return;
     }
     const createdAt = Date.now();
-    setMessages((prev) => [
-      ...prev,
-      {
-        id: `photo_${createdAt}`,
-        sender: 'me',
-        photoUri: res.assets[0].uri,
-        createdAt,
-        timestamp: formatMessageTime(createdAt),
-      },
-    ]);
+    appendDemoMessage({
+      id: `photo_${createdAt}`,
+      sender: 'me',
+      photoUri: res.assets[0].uri,
+      createdAt,
+      timestamp: formatMessageTime(createdAt),
+    });
   };
 
   return (
@@ -269,12 +290,30 @@ export default function DirectChatScreen() {
           </Pressable>
         </View>
 
+        {/* Meeting Provenance Telemetry Strip */}
+        {node ? (
+          <View style={styles.provenanceBar}>
+            <ShieldCheck size={11} color={active.primaryAccent} />
+            <Text style={[typography.telemetryLabel, { color: active.primaryAccent }]} numberOfLines={1}>
+              {formatProvenanceBadge(node.connection)}
+            </Text>
+          </View>
+        ) : null}
+
         <KeyboardAvoidingView
           style={{ flex: 1 }}
           behavior={Platform.OS === 'ios' ? 'padding' : undefined}
         >
           <ScrollView
-            contentContainerStyle={styles.thread}
+            contentContainerStyle={[
+              styles.thread,
+              {
+                paddingHorizontal: layout.horizontalPadding,
+                maxWidth: layout.contentMaxWidth,
+                width: '100%',
+                alignSelf: 'center',
+              },
+            ]}
             showsVerticalScrollIndicator={false}
           >
             {sortedMessages.map((msg) => {
@@ -395,7 +434,17 @@ export default function DirectChatScreen() {
           </ScrollView>
 
           {/* Composer Bar */}
-          <View style={styles.composer}>
+          <View
+            style={[
+              styles.composer,
+              {
+                paddingHorizontal: layout.horizontalPadding,
+                maxWidth: layout.contentMaxWidth,
+                width: '100%',
+                alignSelf: 'center',
+              },
+            ]}
+          >
             <Pressable onPress={handleSendPhoto} style={styles.iconBtn}>
               <Camera size={16} color={colors.textSecondary} />
             </Pressable>
@@ -461,7 +510,18 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 0.8,
   },
-  thread: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xl },
+  provenanceBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.md,
+    paddingVertical: 6,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.borderPearlescent,
+    backgroundColor: 'rgba(19, 27, 46, 0.55)',
+  },
+  thread: { paddingTop: spacing.md, gap: spacing.md, paddingBottom: spacing.xl },
   msgWrap: { width: '100%' },
   alignLeft: { alignItems: 'flex-start' },
   alignRight: { alignItems: 'flex-end' },

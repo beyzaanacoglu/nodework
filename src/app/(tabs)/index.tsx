@@ -26,7 +26,9 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { useNetworkStore } from '../../store/useNetworkStore';
 import { useEventArenaStore } from '../../store/useEventArenaStore';
 import { useActiveTheme } from '../../hooks/useActiveTheme';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { classifySeniority } from '../../services/eventArenaService';
+import { formatProvenanceBadge } from '../../utils/qrParser';
 import { FocusNode } from '../../types/models';
 
 export default function FocusNetworkScreen() {
@@ -37,6 +39,7 @@ export default function FocusNetworkScreen() {
   const smartNudges = useNetworkStore((s) => s.smartNudges);
   const activeEvent = useEventArenaStore((s) => s.activeEvent);
   const active = useActiveTheme();
+  const layout = useResponsiveLayout();
 
   const [selectedNode, setSelectedNode] = useState<FocusNode | null>(null);
   const bottomSheetRef = useRef<BottomSheet>(null);
@@ -80,14 +83,28 @@ export default function FocusNetworkScreen() {
   return (
     <CosmosBackdrop>
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            {
+              paddingHorizontal: layout.horizontalPadding,
+              paddingBottom: layout.tabScrollBottomPadding,
+              maxWidth: layout.contentMaxWidth,
+              width: '100%',
+              alignSelf: 'center',
+            },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
           {/* Top Telemetry Header */}
           <View style={styles.header}>
-            <View>
-              <Text style={typography.telemetryLabel}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={typography.telemetryLabel} numberOfLines={1}>
                 TIER 0{active.tier.tierNumber} • {active.tier.roleTag}
               </Text>
-              <Text style={typography.h1}>Focus Constellation</Text>
+              <Text style={typography.h1} numberOfLines={1}>
+                Focus Constellation
+              </Text>
             </View>
             <Pressable onPress={() => router.push('/(tabs)/contacts')} style={styles.dirBtn}>
               <Users size={14} color={active.steelSlate} />
@@ -122,7 +139,7 @@ export default function FocusNetworkScreen() {
             </Pressable>
           ) : null}
 
-          {/* Interactive Constellation Star-Chart */}
+          {/* Interactive 3D Rotating Constellation Sphere */}
           <View style={styles.canvasSection}>
             <ConstellationCanvas
               currentUser={profile}
@@ -130,9 +147,11 @@ export default function FocusNetworkScreen() {
               selectedNodeId={selectedNode?.connectionId ?? null}
               onSelectNode={(n) => setSelectedNode(n)}
               onVectorLocked={handleVectorLocked}
+              availableWidth={layout.availableContentWidth}
+              availableHeight={layout.availableViewportHeight}
             />
-            <Text style={[typography.telemetryLabel, { textAlign: 'center', marginTop: 6 }]}>
-              TAP ANY PLANET NODE TO LOCK VECTOR & EXCHANGE CONTACT
+            <Text style={[typography.telemetryLabel, styles.helperHint]}>
+              DRAG TO ORBIT 360° • TAP ANY PLANET NODE TO LOCK VECTOR
             </Text>
           </View>
 
@@ -213,6 +232,10 @@ export default function FocusNetworkScreen() {
                     label={`SYNCED ${selectedNode.daysSinceLastInteraction}D AGO`}
                     tone="neutral"
                   />
+                  <TelemetryBadge
+                    label={formatProvenanceBadge(selectedNode.connection)}
+                    tone="neutral"
+                  />
                 </View>
 
                 {/* 1-Tap Direct Chat & Exchange Contact Actions */}
@@ -251,8 +274,8 @@ export default function FocusNetworkScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { padding: spacing.lg, gap: spacing.lg, paddingBottom: spacing.xxl },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  scroll: { paddingTop: spacing.md, gap: spacing.md },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   dirBtn: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -272,7 +295,13 @@ const styles = StyleSheet.create({
     gap: spacing.sm,
   },
   eventLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 },
-  canvasSection: { alignItems: 'center', paddingVertical: spacing.xs },
+  canvasSection: { alignItems: 'center', paddingVertical: spacing.xs, overflow: 'visible' },
+  helperHint: {
+    textAlign: 'center',
+    marginTop: spacing.sm,
+    paddingHorizontal: spacing.sm,
+    lineHeight: 16,
+  },
   metricsRow: { flexDirection: 'row', gap: spacing.sm },
   metricCard: { flex: 1 },
   tabular: { fontVariant: ['tabular-nums'], marginTop: 4 },

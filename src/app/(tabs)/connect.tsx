@@ -1,454 +1,1083 @@
-import React, { useState } from 'react';
+import React, { useMemo, useRef, useState } from 'react';
 import {
-  Alert,
+  Linking,
+  Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import { CameraView, useCameraPermissions } from 'expo-camera';
+import * as ImagePicker from 'expo-image-picker';
 import QRCode from 'react-native-qrcode-svg';
+import * as Haptics from 'expo-haptics';
 import {
+  BookmarkPlus,
   Camera,
-  Check,
-  Image as ImageIcon,
-  KeyRound,
+  CheckCircle2,
+  Copy,
+  ExternalLink,
+  Globe,
+  Mail,
+  MessageCircle,
+  Orbit,
+  Phone,
   QrCode,
+  Radio,
   ScanLine,
+  Share2,
   ShieldCheck,
+  Sparkles,
+  Upload,
+  UserPlus,
 } from 'lucide-react-native';
 import { colors, fonts, radii, spacing, typography } from '../../theme/theme';
 import {
+  CornerBrackets,
+  CosmosBackdrop,
+  GlassBlockCard,
+  LilacGlassToast,
+  OrbitalAvatar,
   TelemetryBadge,
   TelemetryButton,
-  TelemetryCard,
   TelemetryInput,
   TelemetryModal,
 } from '../../components/ui';
-import { useHandshake } from '../../hooks/useHandshake';
-import { useOCRScanner } from '../../hooks/useOCRScanner';
-import { useEventArena } from '../../hooks/useEventArena';
+import { StellarPlanetOrb } from '../../components/stellar';
+import { WebCameraQrScanner } from '../../components/connect/WebCameraQrScanner';
 import { useAuthStore } from '../../store/useAuthStore';
-import {
-  BASE_POINTS,
-  classifySeniority,
-  SENIORITY_MULTIPLIERS,
-} from '../../services/eventArenaService';
+import { useEventArena } from '../../hooks/useEventArena';
 import { useEventArenaStore } from '../../store/useEventArenaStore';
+import { useNetworkStore } from '../../store/useNetworkStore';
+import { useActiveTheme } from '../../hooks/useActiveTheme';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
+import { isSupabaseConfigured } from '../../services/supabase';
+import { createVerifiedQrConnection } from '../../services/connectionService';
+import { classifySeniority } from '../../services/eventArenaService';
+import { FocusNode, NodeworkEvent } from '../../types/models';
+import {
+  buildNodePassQrPayload,
+  ParsedQRPayload,
+  parseScannedPayload,
+} from '../../utils/qrParser';
+import { decodeQrFromImageUri } from '../../utils/qrImageDecoder';
 
-type ConnectMode = 'qr' | 'code' | 'ocr';
+type ConnectHubMode = 'pass' | 'scan';
+
+interface ResolvedPeerModalState {
+  connectionId: string;
+  displayName: string;
+  title: string;
+  company: string;
+  eventTitle: string;
+  warmthScore: number;
+}
+
+interface ResolvedEventModalState {
+  event: NodeworkEvent;
+}
+
+async function copyTextToClipboard(text: string): Promise<boolean> {
+  if (Platform.OS === 'web' && typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  try {
+    await Share.share({ message: text });
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 export default function ConnectScreen() {
+  const router = useRouter();
+  const profile = useAuthStore((s) => s.profile);
   const isDemoMode = useAuthStore((s) => s.isDemoMode);
-  const { activeEvent, recordOCRCard } = useEventArena();
-  const handshake = useHandshake();
-  const ocr = useOCRScanner();
+  const active = useActiveTheme();
+  const layout = useResponsiveLayout();
+  const { activeEvent, nearbyEvents, checkIn, joinByCode } = useEventArena();
+  const allNodes = useNetworkStore((s) => s.allNodes);
+  const upsertNode = useNetworkStore((s) => s.upsertNode);
 
-  const [mode, setMode] = useState<ConnectMode>('qr');
-  const [meetingContext, setMeetingContext] = useState('');
-  const [codeInput, setCodeInput] = useState('');
-  const [scannerOpen, setScannerOpen] = useState(false);
+  const [mode, setMode] = useState<ConnectHubMode>('pass');
   const [cameraPerm, requestCameraPerm] = useCameraPermissions();
+  const [cameraActive, setCameraActive] = useState(false);
+  const [manualInput, setManualInput] = useState('');
+  const [processing, setProcessing] = useState(false);
+  const [decodingImage, setDecodingImage] = useState(false);
 
-  // Editable OCR card fields
-  const [cardName, setCardName] = useState('');
-  const [cardTitle, setCardTitle] = useState('');
-  const [cardCompany, setCardCompany] = useState('');
-  const [cardEmail, setCardEmail] = useState('');
-  const [cardPhone, setCardPhone] = useState('');
-  const [cardLinkedin, setCardLinkedin] = useState('');
-  const [cardNote, setCardNote] = useState('');
-  const [savingCard, setSavingCard] = useState(false);
+  // Parsed modal states
+  const [peerModal, setPeerModal] = useState<ResolvedPeerModalState | null>(null);
+  const [eventModal, setEventModal] = useState<ResolvedEventModalState | null>(null);
+  const [parsedPayloadModal, setParsedPayloadModal] = useState<ParsedQRPayload | null>(null);
 
-  const openQRScanner = async () => {
+  // Toast feedback
+  const [toast, setToast] = useState<{
+    message: string;
+    actionLabel?: string;
+    onAction?: () => void;
+  } | null>(null);
+
+  // Cooldown ref to prevent duplicate barcode scans
+  const lastScanRef = useRef<{ data: string; at: number }>({ data: '', at: 0 });
+
+  const nodePassQrValue = useMemo(
+    () => buildNodePassQrPayload(profile?.uid ?? 'demo_user_01', activeEvent?.id),
+    [profile?.uid, activeEvent?.id]
+  );
+
+  const verifiedSharePayload = useMemo(() => {
+    const lines = [
+      `${profile?.displayName ?? 'Nodework Operator'} — Verified Nodework ID`,
+      [profile?.title, profile?.company].filter(Boolean).join(' · '),
+      activeEvent ? `Active Orbit: ${activeEvent.name} (${activeEvent.code})` : 'Standby Orbit',
+      profile?.email ? `Email: ${profile.email}` : '',
+      profile?.phone ? `Phone: ${profile.phone}` : '',
+      profile?.linkedinUrl ? `LinkedIn: ${profile.linkedinUrl}` : '',
+      `Connect: ${nodePassQrValue}`,
+    ].filter(Boolean);
+    return lines.join('\n');
+  }, [profile, activeEvent, nodePassQrValue]);
+
+  const showToast = (message: string, actionLabel?: string, onAction?: () => void) => {
+    setToast({ message, actionLabel, onAction });
+  };
+
+  const handleShareId = async () => {
+    Haptics.selectionAsync().catch(() => {});
+    if (Platform.OS === 'web') {
+      await copyTextToClipboard(verifiedSharePayload);
+      showToast('Verified Node Pass payload copied to clipboard.');
+      return;
+    }
+    try {
+      await Share.share({
+        title: 'Nodework Verified ID',
+        message: verifiedSharePayload,
+      });
+      showToast('Verified Node Pass shared.');
+    } catch {
+      showToast('Verified Node Pass ready to share.');
+    }
+  };
+
+  const handleCopyVerifiedLink = async () => {
+    Haptics.selectionAsync().catch(() => {});
+    await copyTextToClipboard(nodePassQrValue);
+    showToast('Verified Node Pass link copied.');
+  };
+
+  const handleEnableCamera = async () => {
+    if (Platform.OS === 'web') {
+      setCameraActive(true);
+      return;
+    }
     if (!cameraPerm?.granted) {
       const res = await requestCameraPerm();
       if (!res.granted) {
-        Alert.alert('Camera Required', 'Grant camera permission to scan Nodework QR codes.');
+        showToast('Camera permission denied. Use QR image upload or manual paste below.');
         return;
       }
     }
-    setScannerOpen(true);
+    setCameraActive(true);
   };
 
-  const handleQRScanned = async (data: string) => {
-    setScannerOpen(false);
-    if (isDemoMode) {
-      Alert.alert('Demo Handshake', 'Bilateral QR handshake simulated! Both devices confirmed.');
-      return;
-    }
-    try {
-      await handshake.joinByQR(data);
-    } catch (err) {
-      Alert.alert('QR Error', err instanceof Error ? err.message : 'Invalid QR code.');
-    }
-  };
-
-  const handleOCRScan = async (source: 'camera' | 'gallery') => {
-    const parsed = source === 'camera' ? await ocr.scanFromCamera() : await ocr.scanFromGallery();
-    if (parsed) {
-      setCardName(parsed.fullName ?? '');
-      setCardTitle(parsed.title ?? '');
-      setCardCompany(parsed.company ?? '');
-      setCardEmail(parsed.email ?? '');
-      setCardPhone(parsed.phone ?? '');
-      setCardLinkedin(parsed.linkedinUrl ?? '');
-    }
-  };
-
-  const detectedSeniority = classifySeniority(cardTitle);
-  const estimatedPoints =
-    Math.round(BASE_POINTS.ocr_scan * SENIORITY_MULTIPLIERS[detectedSeniority]) +
-    (cardNote.trim() ? 5 : 0);
-
-  const handleSaveCard = async () => {
-    if (!cardName.trim()) {
-      Alert.alert('Name Required', 'Enter or scan the contact name first.');
-      return;
-    }
-    setSavingCard(true);
-    try {
-      if (isDemoMode) {
-        const state = useEventArenaStore.getState();
-        useEventArenaStore.setState({
-          scannedContacts: [
-            {
-              id: `scan_${Date.now()}`,
-              cardHash: `demo_${Date.now()}`,
-              fullName: cardName.trim(),
-              title: cardTitle.trim(),
-              company: cardCompany.trim(),
-              email: cardEmail.trim(),
-              phone: cardPhone.trim(),
-              linkedinUrl: cardLinkedin.trim(),
-              seniority: detectedSeniority,
-              eventId: activeEvent?.id,
-              eventName: activeEvent?.name,
-              personalNotes: cardNote.trim(),
-              pointsAwarded: activeEvent ? estimatedPoints : 0,
-              createdAt: Date.now(),
-            },
-            ...state.scannedContacts,
-          ],
-        });
-        Alert.alert(
-          'Card Saved & Scored!',
-          activeEvent
-            ? `+${estimatedPoints} PTS awarded in ${activeEvent.name} (${detectedSeniority.toUpperCase()})`
-            : 'Saved to your Scanned Contacts directory.'
-        );
-      } else {
-        const res = await recordOCRCard(
-          {
-            rawText: ocr.result?.rawText ?? `${cardName}\n${cardTitle}\n${cardCompany}`,
-            fullName: cardName.trim(),
-            title: cardTitle.trim(),
-            company: cardCompany.trim(),
-            email: cardEmail.trim(),
-            phone: cardPhone.trim(),
-            linkedinUrl: cardLinkedin.trim(),
-            confidence: ocr.result?.confidence ?? 'medium',
-          },
-          cardNote
-        );
-        const pts = res.scoreBreakdown?.totalPoints ?? 0;
-        Alert.alert(
-          'Card Saved',
-          res.scoreBreakdown?.alreadyScored
-            ? 'Saved! (Already scored in this event — anti-spam active.)'
-            : pts > 0
-              ? `Saved & +${pts} PTS scored in ${activeEvent?.name}!`
-              : 'Saved to your Scanned Contacts directory.'
-        );
+  const handleUploadQrImage = async () => {
+    Haptics.selectionAsync().catch(() => {});
+    if (Platform.OS !== 'web') {
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        showToast('Photo library permission is required to scan a QR image.');
+        return;
       }
-      setCardName('');
-      setCardTitle('');
-      setCardCompany('');
-      setCardEmail('');
-      setCardPhone('');
-      setCardLinkedin('');
-      setCardNote('');
-      ocr.reset();
-    } catch (err) {
-      Alert.alert('Save Error', err instanceof Error ? err.message : 'Failed to save card.');
-    } finally {
-      setSavingCard(false);
     }
+
+    const picked = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      quality: 1,
+    });
+
+    if (picked.canceled || !picked.assets?.[0]?.uri) return;
+
+    setDecodingImage(true);
+    try {
+      const decoded = await decodeQrFromImageUri(picked.assets[0].uri);
+      if (!decoded) {
+        showToast('No QR code detected in the selected image.');
+        return;
+      }
+      await processPayload(decoded);
+    } catch {
+      showToast('Could not read QR code from the selected image.');
+    } finally {
+      setDecodingImage(false);
+    }
+  };
+
+  const handlePeerQrPayload = async (
+    parsed: Extract<ParsedQRPayload, { kind: 'nodework_peer' }>
+  ) => {
+    const now = Date.now();
+    const myUid = profile?.uid ?? 'demo_user_01';
+    const eventTitle = activeEvent?.name ?? 'Summit Arena';
+    const eventId = parsed.eventId ?? activeEvent?.id;
+
+    // Look up existing peer in Demo / Store if available
+    const existing = allNodes.find((n) => n.peer.uid === parsed.uid);
+    const peerName =
+      parsed.displayName ||
+      existing?.peer.displayName ||
+      `Node ${parsed.uid.replace(/^peer_/, '').toUpperCase().slice(0, 8)}`;
+    const peerTitle = existing?.peer.title || 'Verified Nodework Attendee';
+    const peerCompany = existing?.peer.company || eventTitle;
+
+    if (!isDemoMode && isSupabaseConfigured() && profile?.uid) {
+      try {
+        const connectionId = await createVerifiedQrConnection({
+          currentUid: profile.uid,
+          peerUid: parsed.uid,
+          eventId,
+          eventTitle,
+          connectedVia: 'qr_scan',
+          sourceLabel: 'QR SCAN',
+        });
+        setPeerModal({
+          connectionId,
+          displayName: peerName,
+          title: peerTitle,
+          company: peerCompany,
+          eventTitle,
+          warmthScore: 88,
+        });
+        return;
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Could not establish connection.');
+        return;
+      }
+    }
+
+    const connectionId = existing?.connectionId ?? `qr_conn_${parsed.uid}_${now}`;
+    const warmthScore = Math.max(88, existing?.warmthScore ?? 88);
+
+    const newNode: FocusNode = {
+      connectionId,
+      warmthScore,
+      daysSinceLastInteraction: 0,
+      isPinnedToFocus: true,
+      peer: existing?.peer ?? {
+        uid: parsed.uid,
+        email: `${parsed.uid}@nodework.app`,
+        displayName: peerName,
+        title: peerTitle,
+        company: peerCompany,
+        createdAt: now,
+        updatedAt: now,
+      },
+      connection: {
+        id: connectionId,
+        participants: { [myUid]: true, [parsed.uid]: true },
+        participantIds: [myUid, parsed.uid],
+        handshakeMethod: 'qr',
+        createdAt: existing?.connection.createdAt ?? now,
+        lastInteractionAt: now,
+        meetingContext: eventTitle,
+        metAtEventId: eventId,
+        metAtEventTitle: eventTitle,
+        connectedVia: 'qr_scan',
+        connectedSourceLabel: 'QR SCAN',
+        connectedAt: now,
+        sharedTags: [eventTitle, 'QR Verified'],
+        timeline: existing?.connection.timeline ?? {
+          ev_qr: {
+            id: 'ev_qr',
+            type: 'met',
+            title: `Connected via Node QR at ${eventTitle}`,
+            date: now,
+            locationName: activeEvent?.venueName ?? eventTitle,
+            createdBy: myUid,
+            isShared: true,
+            createdAt: now,
+          },
+        },
+      },
+      privateData: existing?.privateData ?? {
+        connectionId,
+        personalNotes: `Verified bilateral QR scan at ${eventTitle}.`,
+        priority: 'high',
+        privateTags: ['QR Verified'],
+        updatedAt: now,
+      },
+    };
+
+    upsertNode(newNode);
+    setPeerModal({
+      connectionId,
+      displayName: peerName,
+      title: peerTitle,
+      company: peerCompany,
+      eventTitle,
+      warmthScore,
+    });
+  };
+
+  const handleEventQrPayload = async (
+    parsed: Extract<ParsedQRPayload, { kind: 'nodework_event' }>
+  ) => {
+    if (!isDemoMode && isSupabaseConfigured()) {
+      try {
+        if (parsed.eventCode) {
+          const ev = await joinByCode(parsed.eventCode);
+          setEventModal({ event: ev });
+          return;
+        }
+        if (parsed.eventId) {
+          await checkIn(parsed.eventId);
+          const matched =
+            nearbyEvents.find((item) => item.event.id === parsed.eventId)?.event ??
+            useEventArenaStore.getState().activeEvent;
+          if (matched) {
+            setEventModal({ event: matched });
+            return;
+          }
+        }
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Event not found.');
+        return;
+      }
+    }
+
+    // Demo Mode event orbit check-in
+    const matched = nearbyEvents.find(
+      (item) =>
+        (parsed.eventId && item.event.id === parsed.eventId) ||
+        (parsed.eventCode && item.event.code.toUpperCase() === parsed.eventCode.toUpperCase())
+    )?.event;
+
+    const targetEvent: NodeworkEvent =
+      matched ??
+      (nearbyEvents[0]?.event
+        ? {
+            ...nearbyEvents[0].event,
+            code: parsed.eventCode ?? nearbyEvents[0].event.code,
+          }
+        : {
+            id: parsed.eventId ?? `demo_event_${Date.now()}`,
+            code: parsed.eventCode ?? 'ORBIT26',
+            name: `${parsed.eventCode ?? 'Orbit'} Live Event`,
+            venueName: 'Summit Arena',
+            geofenceRadiusMeters: 500,
+            startsAt: Date.now() - 3_600_000,
+            endsAt: Date.now() + 6 * 3_600_000,
+            createdBy: profile?.uid ?? 'demo_user_01',
+            attendeeCount: 24,
+            roleBreakdown: { c_level: 3, leadership: 6, senior: 8, peer: 7 },
+            createdAt: Date.now(),
+          });
+
+    useEventArenaStore.getState().enterDemoEvent(targetEvent);
+    setEventModal({ event: targetEvent });
+  };
+
+  const processPayload = async (rawData: string) => {
+    const trimmed = rawData.trim();
+    if (!trimmed) return;
+
+    setProcessing(true);
+    Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Medium).catch(() => {});
+
+    try {
+      const parsed = parseScannedPayload(trimmed);
+
+      if (parsed.kind === 'nodework_peer') {
+        await handlePeerQrPayload(parsed);
+      } else if (parsed.kind === 'nodework_event') {
+        await handleEventQrPayload(parsed);
+      } else {
+        setParsedPayloadModal(parsed);
+      }
+    } finally {
+      setProcessing(false);
+    }
+  };
+
+  const handleBarcodeScanned = ({ data }: { data: string }) => {
+    const now = Date.now();
+    if (
+      lastScanRef.current.data === data &&
+      now - lastScanRef.current.at < 2500
+    ) {
+      return;
+    }
+    if (peerModal || eventModal || parsedPayloadModal || processing) return;
+
+    lastScanRef.current = { data, at: now };
+    processPayload(data).catch(() => {});
+  };
+
+  const handleSaveExternalToVault = (
+    payload: Extract<ParsedQRPayload, { kind: 'social_url' | 'vcard' }>
+  ) => {
+    const now = Date.now();
+    const myUid = profile?.uid ?? 'demo_user_01';
+    const eventTitle = activeEvent?.name ?? 'Summit Arena';
+    const fullName = payload.kind === 'vcard' ? payload.fullName : payload.displayName;
+    const title =
+      payload.kind === 'vcard'
+        ? payload.title || 'External Contact'
+        : `${payload.platformLabel} Profile`;
+    const company =
+      payload.kind === 'vcard' ? payload.company || '' : payload.handle;
+    const email = payload.kind === 'vcard' ? payload.email || '' : '';
+    const phone = payload.kind === 'vcard' ? payload.phone || '' : '';
+    const url = payload.kind === 'vcard' ? payload.url || '' : payload.url;
+    const sourceLabel =
+      payload.kind === 'vcard' ? 'VCARD QR' : `${payload.platformLabel} QR`;
+
+    // 1. Save into Scanned Contacts directory
+    const arenaState = useEventArenaStore.getState();
+    useEventArenaStore.setState({
+      scannedContacts: [
+        {
+          id: `ext_${now}`,
+          cardHash: `ext_${now}`,
+          fullName,
+          title,
+          company,
+          email,
+          phone,
+          linkedinUrl: url,
+          website: url,
+          seniority: classifySeniority(title),
+          eventId: activeEvent?.id,
+          eventName: eventTitle,
+          personalNotes: `Captured via ${sourceLabel} at ${eventTitle}.`,
+          pointsAwarded: 0,
+          createdAt: now,
+        },
+        ...arenaState.scannedContacts,
+      ],
+    });
+
+    // 2. Also persist as an External Node in the user's Private Vault / Connections list
+    const peerUid = `ext_peer_${now}`;
+    const connectionId = `ext_conn_${now}`;
+    upsertNode({
+      connectionId,
+      warmthScore: 72,
+      daysSinceLastInteraction: 0,
+      isPinnedToFocus: false,
+      peer: {
+        uid: peerUid,
+        email: email || `${fullName.toLowerCase().replace(/\s+/g, '.')}@external.node`,
+        displayName: fullName,
+        title,
+        company,
+        phone,
+        linkedinUrl: url,
+        createdAt: now,
+        updatedAt: now,
+      },
+      connection: {
+        id: connectionId,
+        participants: { [myUid]: true, [peerUid]: true },
+        participantIds: [myUid, peerUid],
+        handshakeMethod: 'qr',
+        createdAt: now,
+        lastInteractionAt: now,
+        meetingContext: eventTitle,
+        metAtEventId: activeEvent?.id,
+        metAtEventTitle: eventTitle,
+        connectedVia: 'external_qr',
+        connectedSourceLabel: sourceLabel,
+        connectedAt: now,
+        sharedTags: [eventTitle, sourceLabel],
+      },
+      privateData: {
+        connectionId,
+        personalNotes: `Saved from ${sourceLabel} during ${eventTitle}.`,
+        priority: 'normal',
+        privateTags: ['Private Vault', sourceLabel],
+        updatedAt: now,
+      },
+    });
+
+    setParsedPayloadModal(null);
+    Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+    showToast(`Saved ${fullName} to Private Vault.`, 'VIEW NODES', () =>
+      router.push('/(tabs)/contacts')
+    );
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
-        <View style={styles.header}>
-          <View>
-            <Text style={typography.telemetryLabel}>AUTHENTIC PROTOCOL // BILATERAL</Text>
-            <Text style={typography.h1}>Establish Node</Text>
-          </View>
-          <TelemetryBadge
-            label={activeEvent ? `ARENA: ${activeEvent.code}` : 'GPS AUTO-TAG'}
-            tone={activeEvent ? 'crimson' : 'cyan'}
-          />
-        </View>
-
-        {/* Mode Switcher */}
-        <View style={styles.modeBar}>
-          {(
-            [
-              { key: 'qr', label: 'QR SYNC', icon: QrCode },
-              { key: 'code', label: '6-DIGIT', icon: KeyRound },
-              { key: 'ocr', label: 'CARD OCR', icon: ScanLine },
-            ] as const
-          ).map(({ key, label, icon: Icon }) => (
-            <Pressable
-              key={key}
-              onPress={() => setMode(key)}
-              style={[styles.modeBtn, mode === key && styles.modeBtnActive]}
-            >
-              <Icon
-                size={14}
-                color={mode === key ? colors.accentCyan : colors.textSecondary}
-              />
-              <Text
-                style={[
-                  typography.telemetryLabel,
-                  mode === key && { color: colors.accentCyan },
-                ]}
-              >
-                {label}
+    <CosmosBackdrop>
+      <SafeAreaView style={styles.safe} edges={['top']}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            {
+              paddingHorizontal: layout.horizontalPadding,
+              paddingBottom: layout.tabScrollBottomPadding,
+              maxWidth: layout.contentMaxWidth,
+              width: '100%',
+              alignSelf: 'center',
+            },
+          ]}
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+        >
+          {/* Header */}
+          <View style={styles.header}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={typography.telemetryLabel} numberOfLines={1}>
+                ORGANIC CONNECTION ENGINE
               </Text>
-            </Pressable>
-          ))}
-        </View>
+              <Text style={typography.h1} numberOfLines={1}>
+                Connect Hub
+              </Text>
+            </View>
+            <TelemetryBadge
+              label={activeEvent ? `ORBIT: ${activeEvent.code}` : 'STANDBY'}
+              tone={activeEvent ? 'cyan' : 'neutral'}
+              icon={<Radio size={10} color={activeEvent ? active.primaryAccent : colors.textSecondary} />}
+            />
+          </View>
 
-        {/* MODE 1: BILATERAL QR HANDSHAKE */}
-        {mode === 'qr' ? (
-          <TelemetryCard accent="cyan">
+          {/* Segmented Mode Switcher: MY NODE PASS | SCAN & JOIN */}
+          <View style={styles.modeBar}>
+            {(
+              [
+                { key: 'pass', label: 'MY NODE PASS', icon: QrCode },
+                { key: 'scan', label: 'SCAN & JOIN', icon: ScanLine },
+              ] as const
+            ).map(({ key, label, icon: Icon }) => {
+              const isActive = mode === key;
+              return (
+                <Pressable
+                  key={key}
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    setMode(key);
+                  }}
+                  style={[
+                    styles.modeBtn,
+                    isActive && {
+                      backgroundColor: active.primaryGlow,
+                      borderWidth: 1,
+                      borderColor: active.badgeBorder,
+                    },
+                  ]}
+                >
+                  <Icon
+                    size={14}
+                    color={isActive ? active.primaryAccent : colors.textSecondary}
+                  />
+                  <Text
+                    style={[
+                      typography.telemetryLabel,
+                      isActive && { color: active.primaryAccent },
+                    ]}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+
+          {/* ============================================================== */}
+          {/* MODE A: MY NODE PASS                                           */}
+          {/* ============================================================== */}
+          {mode === 'pass' ? (
             <View style={{ gap: spacing.md }}>
-              <View style={styles.rowBetween}>
-                <Text style={typography.telemetryLabel}>MUTUAL QR HANDSHAKE</Text>
-                <TelemetryBadge
-                  label="NO UNILATERAL ADDS"
-                  tone="neutral"
-                  icon={<ShieldCheck size={10} color={colors.textSecondary} />}
-                />
-              </View>
-
-              {!handshake.session ? (
-                <>
-                  <TelemetryInput
-                    label="MEETING CONTEXT (OPTIONAL)"
-                    value={meetingContext}
-                    onChangeText={setMeetingContext}
-                    placeholder="Tech Summit Keynote / Campus Lab"
-                  />
-                  <TelemetryButton
-                    label="GENERATE LIVE HANDSHAKE QR"
-                    onPress={() => {
-                      if (isDemoMode) {
-                        Alert.alert(
-                          'Demo Mode',
-                          'Connect Firebase in .env to run real two-phone QR handshakes.'
-                        );
-                        return;
+              <GlassBlockCard rimColor={active.glassRim}>
+                <View style={styles.passInner}>
+                  {/* Top Orbit & Tier Status Row */}
+                  <View style={styles.rowBetween}>
+                    <TelemetryBadge
+                      label={
+                        activeEvent
+                          ? `ACTIVE ORBIT: ${activeEvent.name.slice(0, 22).toUpperCase()}`
+                          : 'STANDBY ORBIT'
                       }
-                      handshake.startSession('qr', meetingContext);
-                    }}
-                    loading={handshake.loading}
-                    variant="cyan"
-                    size="lg"
-                  />
-                  <TelemetryButton
-                    label="SCAN PEER QR CODE"
-                    onPress={openQRScanner}
-                    variant="carbon"
-                    icon={<Camera size={14} color={colors.textPrimary} />}
-                  />
-                </>
-              ) : (
-                <View style={{ alignItems: 'center', gap: spacing.md }}>
-                  {handshake.qrPayload ? (
-                    <View style={styles.qrFrame}>
+                      tone={activeEvent ? 'cyan' : 'neutral'}
+                      icon={
+                        <Radio
+                          size={10}
+                          color={activeEvent ? active.primaryAccent : colors.textSecondary}
+                        />
+                      }
+                    />
+                    <TelemetryBadge
+                      label={`TIER 0${active.tier.tierNumber} · ${active.tier.name.toUpperCase()}`}
+                      tone="neutral"
+                    />
+                  </View>
+
+                  {/* User Identity Row */}
+                  <View style={styles.identityRow}>
+                    <OrbitalAvatar
+                      name={profile?.displayName ?? 'Operator'}
+                      photoUrl={profile?.photoUrl}
+                      size={58}
+                      ringColor={active.primaryAccent}
+                      ringWidth={2}
+                    />
+                    <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                      <Text style={typography.h2} numberOfLines={1}>
+                        {profile?.displayName ?? 'Nodework Operator'}
+                      </Text>
+                      <Text style={typography.telemetryMeta} numberOfLines={1}>
+                        {[profile?.title, profile?.company].filter(Boolean).join(' · ') ||
+                          'Verified Bilateral Node'}
+                      </Text>
+                    </View>
+                    <StellarPlanetOrb tierId={active.tier.id} size={40} />
+                  </View>
+
+                  {/* Scannable Luminous Node QR Frame */}
+                  <View style={styles.qrStage}>
+                    <View
+                      style={[
+                        styles.qrFrame,
+                        { borderColor: active.badgeBorder },
+                      ]}
+                    >
                       <QRCode
-                        value={handshake.qrPayload}
-                        size={180}
+                        value={nodePassQrValue}
+                        size={Math.min(layout.availableContentWidth - 96, 196)}
                         backgroundColor="#FFFFFF"
-                        color="#080A0E"
+                        color="#0B101B"
                       />
                     </View>
-                  ) : null}
+                    <Text style={[typography.telemetryLabel, { textAlign: 'center' }]}>
+                      POINT ANY CAMERA OR NODEWORK SCANNER TO CONNECT
+                    </Text>
+                  </View>
 
-                  <Text style={typography.telemetryLabel}>SHARED 6-DIGIT BACKUP CODE</Text>
-                  <Text style={styles.bigCode}>{handshake.session.code}</Text>
-
-                  <TelemetryBadge
-                    label={`STATUS: ${handshake.session.status.toUpperCase()}`}
-                    tone={handshake.session.status === 'completed' ? 'cyan' : 'crimson'}
-                  />
-
-                  {handshake.session.status === 'matched' ? (
+                  {/* One-Tap Share ID & Copy Verified Link */}
+                  <View style={styles.passActions}>
                     <TelemetryButton
-                      label={handshake.myApproved ? 'WAITING FOR PEER APPROVAL...' : 'CONFIRM MUTUAL CONNECTION'}
-                      onPress={handshake.approve}
-                      disabled={handshake.myApproved}
+                      label="SHARE ID"
+                      onPress={handleShareId}
                       variant="cyan"
-                      icon={<Check size={14} color={colors.accentCyan} />}
+                      style={{ flex: 1 }}
+                      icon={<Share2 size={13} color={active.primaryAccent} />}
                     />
-                  ) : null}
-
-                  <TelemetryButton
-                    label={handshake.session.status === 'completed' ? 'DONE // NEW SESSION' : 'CANCEL SESSION'}
-                    onPress={handshake.session.status === 'completed' ? handshake.reset : handshake.cancel}
-                    variant="ghost"
-                    size="sm"
-                  />
+                    <TelemetryButton
+                      label="COPY LINK"
+                      onPress={handleCopyVerifiedLink}
+                      variant="carbon"
+                      style={{ flex: 1 }}
+                      icon={<Copy size={13} color={colors.textPrimary} />}
+                    />
+                  </View>
                 </View>
-              )}
-            </View>
-          </TelemetryCard>
-        ) : null}
+              </GlassBlockCard>
 
-        {/* MODE 2: 6-DIGIT SHARED CODE */}
-        {mode === 'code' ? (
-          <TelemetryCard accent="cyan">
-            <View style={{ gap: spacing.md }}>
-              <Text style={typography.telemetryLabel}>ENTER PEER 6-DIGIT HANDSHAKE CODE</Text>
-              <TelemetryInput
-                label="6-DIGIT CODE"
-                value={codeInput}
-                onChangeText={setCodeInput}
-                placeholder="482910"
-                keyboardType="number-pad"
-                maxLength={6}
-              />
-              <TelemetryButton
-                label="JOIN & REQUEST APPROVAL"
-                onPress={async () => {
-                  if (isDemoMode) {
-                    Alert.alert('Demo Mode', `Simulated joining code ${codeInput}.`);
-                    return;
-                  }
-                  try {
-                    await handshake.joinByCode(codeInput);
-                    setMode('qr');
-                  } catch (err) {
-                    Alert.alert('Code Error', err instanceof Error ? err.message : 'Invalid code.');
-                  }
-                }}
-                loading={handshake.loading}
-                variant="cyan"
-                size="lg"
-              />
-            </View>
-          </TelemetryCard>
-        ) : null}
-
-        {/* MODE 3: OCR BUSINESS CARD / BADGE SCANNER */}
-        {mode === 'ocr' ? (
-          <View style={{ gap: spacing.md }}>
-            <TelemetryCard accent="crimson">
-              <View style={{ gap: spacing.sm }}>
-                <View style={styles.rowBetween}>
-                  <Text style={typography.telemetryLabel}>OCR BUSINESS CARD & BADGE READER</Text>
-                  <TelemetryBadge
-                    label={`${detectedSeniority.toUpperCase()} · +${estimatedPoints} PTS`}
-                    tone={detectedSeniority === 'c_level' ? 'crimson' : 'cyan'}
-                  />
-                </View>
-                <Text style={typography.bodyMuted}>
-                  Photograph a name badge or business card to auto-extract contact telemetry and score in your active Event Arena.
-                </Text>
-                <View style={styles.ocrActions}>
-                  <TelemetryButton
-                    label={ocr.scanning ? 'SCANNING...' : 'CAMERA SCAN'}
-                    onPress={() => handleOCRScan('camera')}
-                    loading={ocr.scanning}
-                    variant="crimson"
-                    style={{ flex: 1 }}
-                    icon={<Camera size={13} color={colors.accentCrimson} />}
-                  />
-                  <TelemetryButton
-                    label="GALLERY"
-                    onPress={() => handleOCRScan('gallery')}
-                    disabled={ocr.scanning}
-                    variant="carbon"
-                    style={{ flex: 1 }}
-                    icon={<ImageIcon size={13} color={colors.textPrimary} />}
-                  />
-                </View>
-                {ocr.error ? (
-                  <Text style={[typography.telemetryMeta, { color: colors.accentCrimson }]}>
-                    {ocr.error}
+              <GlassBlockCard>
+                <View style={{ gap: 6 }}>
+                  <View style={styles.inlineRow}>
+                    <ShieldCheck size={14} color={active.primaryAccent} />
+                    <Text style={typography.telemetryLabel}>BILATERAL PROVENANCE PROTOCOL</Text>
+                  </View>
+                  <Text style={typography.bodyMuted}>
+                    Every QR scan automatically records your active event orbit, unlocks 85%+
+                    initial warmth, and opens Direct Chat without cold search or spam.
                   </Text>
-                ) : null}
-              </View>
-            </TelemetryCard>
+                </View>
+              </GlassBlockCard>
+            </View>
+          ) : null}
 
-            <TelemetryCard>
-              <View style={{ gap: spacing.md }}>
-                <Text style={typography.telemetryLabel}>EXTRACTED TELEMETRY FIELDS</Text>
-                <TelemetryInput label="FULL NAME" value={cardName} onChangeText={setCardName} placeholder="Hakan Aydın" />
-                <TelemetryInput
-                  label="TITLE / ROLE (AUTO-DETECTS C-LEVEL x3)"
-                  value={cardTitle}
-                  onChangeText={setCardTitle}
-                  placeholder="CEO / Engineering Manager"
+          {/* ============================================================== */}
+          {/* MODE B: SCAN & JOIN (Camera + Universal Manual Input)          */}
+          {/* ============================================================== */}
+          {mode === 'scan' ? (
+            <View style={{ gap: spacing.md }}>
+              {/* Live Camera Scanner with Celestial Reticle (Native & Web Webcam) */}
+              <GlassBlockCard padded={false}>
+                <View style={styles.scannerBox}>
+                  {cameraActive && Platform.OS === 'web' ? (
+                    <WebCameraQrScanner
+                      onBarcodeScanned={handleBarcodeScanned}
+                      onError={(msg) => {
+                        setCameraActive(false);
+                        showToast(msg);
+                      }}
+                      onClose={() => setCameraActive(false)}
+                    />
+                  ) : cameraActive && cameraPerm?.granted && Platform.OS !== 'web' ? (
+                    <>
+                      <CameraView
+                        style={StyleSheet.absoluteFill}
+                        barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                        onBarcodeScanned={handleBarcodeScanned}
+                      />
+                      <View pointerEvents="none" style={styles.reticleOverlay}>
+                        <View style={styles.reticleWindow}>
+                          <CornerBrackets color={colors.nodeSelected} size={18} inset={0} />
+                        </View>
+                        <Text style={styles.reticleHint}>
+                          ALIGN NODE PASS, EVENT ORBIT, LINKEDIN OR VCARD QR
+                        </Text>
+                      </View>
+                    </>
+                  ) : (
+                    <View style={styles.cameraPlaceholder}>
+                      <View
+                        style={[
+                          styles.cameraIconCircle,
+                          { borderColor: active.badgeBorder, backgroundColor: active.primaryGlow },
+                        ]}
+                      >
+                        <Camera size={22} color={active.primaryAccent} />
+                      </View>
+                      <Text style={typography.h3}>Universal QR Scanner</Text>
+                      <Text style={[typography.bodyMuted, { textAlign: 'center' }]}>
+                        Scans Nodework Peer Passes, Event Orbit QRs, LinkedIn/GitHub/X links,
+                        vCards, and informational codes.
+                      </Text>
+                      <View style={styles.scannerBtnRow}>
+                        <TelemetryButton
+                          label="ACTIVATE CAMERA"
+                          onPress={handleEnableCamera}
+                          variant="cyan"
+                          size="sm"
+                          icon={<Camera size={12} color={active.primaryAccent} />}
+                        />
+                        <TelemetryButton
+                          label={decodingImage ? 'DECODING QR...' : 'UPLOAD QR IMAGE'}
+                          onPress={handleUploadQrImage}
+                          loading={decodingImage}
+                          variant="carbon"
+                          size="sm"
+                          icon={<Upload size={12} color={colors.textPrimary} />}
+                        />
+                      </View>
+                    </View>
+                  )}
+                </View>
+              </GlassBlockCard>
+
+              {/* Universal Manual Input Bar (Web & Demo Fallback) */}
+              <GlassBlockCard>
+                <View style={{ gap: spacing.sm }}>
+                  <View style={styles.rowBetween}>
+                    <Text style={typography.telemetryLabel}>UNIVERSAL PAYLOAD PARSER</Text>
+                    <TelemetryBadge label="4 MODES" tone="cyan" />
+                  </View>
+                  <TelemetryInput
+                    label="PASTE LINK, NODE ID, VCARD, OR EVENT CODE"
+                    value={manualInput}
+                    onChangeText={setManualInput}
+                    placeholder="nodework://connect?uid=peer_01 | SUMMIT26 | linkedin.com/in/..."
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    multiline
+                    style={{ minHeight: 54, textAlignVertical: 'top' }}
+                  />
+                  <TelemetryButton
+                    label={processing ? 'PROCESSING...' : 'PROCESS'}
+                    onPress={() => {
+                      if (!manualInput.trim()) return;
+                      const value = manualInput;
+                      setManualInput('');
+                      processPayload(value);
+                    }}
+                    loading={processing}
+                    variant="cyan"
+                    icon={<Sparkles size={13} color={active.primaryAccent} />}
+                  />
+                </View>
+              </GlassBlockCard>
+            </View>
+          ) : null}
+        </ScrollView>
+
+        {/* ================================================================ */}
+        {/* MODAL 1: Nodework Peer QR Confirmation -> START DIRECT CHAT      */}
+        {/* ================================================================ */}
+        <TelemetryModal
+          visible={Boolean(peerModal)}
+          title="Connection Verified"
+          subtitle="MUTUAL QR HANDSHAKE LOCKED"
+          accent="cyan"
+          onClose={() => setPeerModal(null)}
+        >
+          {peerModal ? (
+            <View style={{ gap: spacing.md }}>
+              <View style={styles.modalProfileRow}>
+                <OrbitalAvatar
+                  name={peerModal.displayName}
+                  size={52}
+                  ringColor={colors.nodeSelected}
+                  ringWidth={2}
                 />
-                <TelemetryInput label="COMPANY" value={cardCompany} onChangeText={setCardCompany} placeholder="NovaCloud Ventures" />
-                <TelemetryInput label="EMAIL" value={cardEmail} onChangeText={setCardEmail} placeholder="hakan@novacloud.vc" autoCapitalize="none" />
-                <TelemetryInput label="PHONE" value={cardPhone} onChangeText={setCardPhone} placeholder="+90 533 000 00 00" keyboardType="phone-pad" />
-                <TelemetryInput label="LINKEDIN URL" value={cardLinkedin} onChangeText={setCardLinkedin} placeholder="https://linkedin.com/in/..." autoCapitalize="none" />
-                <TelemetryInput
-                  label="PRIVATE NOTE (+5 DEPTH BONUS)"
-                  value={cardNote}
-                  onChangeText={setCardNote}
-                  placeholder="Met after panel — interested in mobile prototype"
-                  multiline
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={typography.h3}>{peerModal.displayName}</Text>
+                  <Text style={typography.telemetryMeta}>
+                    {[peerModal.title, peerModal.company].filter(Boolean).join(' · ')}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.badgeWrap}>
+                <TelemetryBadge
+                  label={`WARMTH ${peerModal.warmthScore}%`}
+                  tone="cyan"
+                  icon={<Sparkles size={10} color={active.primaryAccent} />}
+                />
+                <TelemetryBadge
+                  label={`CONNECTED AT ${peerModal.eventTitle.toUpperCase()} • VIA QR SCAN`}
+                  tone="neutral"
+                  icon={<CheckCircle2 size={10} color={colors.nodeSelected} />}
+                />
+              </View>
+
+              <TelemetryButton
+                label="START DIRECT CHAT"
+                onPress={() => {
+                  const cid = peerModal.connectionId;
+                  setPeerModal(null);
+                  router.push(`/chat/${cid}`);
+                }}
+                variant="cyan"
+                icon={<MessageCircle size={14} color={active.primaryAccent} />}
+              />
+            </View>
+          ) : null}
+        </TelemetryModal>
+
+        {/* ================================================================ */}
+        {/* MODAL 2: Nodework Event Orbit Check-In Confirmation              */}
+        {/* ================================================================ */}
+        <TelemetryModal
+          visible={Boolean(eventModal)}
+          title="Event Orbit Joined"
+          subtitle="YOU ARE NOW LIVE ON THE 3D CONSTELLATION"
+          accent="cyan"
+          onClose={() => setEventModal(null)}
+        >
+          {eventModal ? (
+            <View style={{ gap: spacing.md }}>
+              <View style={{ gap: 4 }}>
+                <TelemetryBadge
+                  label={`ACTIVE CHECK-IN · ${eventModal.event.code}`}
+                  tone="cyan"
+                  icon={<Radio size={10} color={active.primaryAccent} />}
+                />
+                <Text style={typography.h3}>{eventModal.event.name}</Text>
+                <Text style={typography.telemetryMeta}>{eventModal.event.venueName}</Text>
+              </View>
+
+              <View style={styles.passActions}>
+                <TelemetryButton
+                  label="3D CONSTELLATION"
+                  onPress={() => {
+                    setEventModal(null);
+                    router.push('/(tabs)');
+                  }}
+                  variant="cyan"
+                  style={{ flex: 1 }}
+                  icon={<Orbit size={13} color={active.primaryAccent} />}
                 />
                 <TelemetryButton
-                  label={activeEvent ? `SAVE & SCORE +${estimatedPoints} PTS` : 'SAVE TO SCANNED DIRECTORY'}
-                  onPress={handleSaveCard}
-                  loading={savingCard}
-                  variant="cyan"
-                  size="lg"
+                  label="SUMMIT ARENA"
+                  onPress={() => {
+                    setEventModal(null);
+                    router.push('/(tabs)/arena');
+                  }}
+                  variant="carbon"
+                  style={{ flex: 1 }}
                 />
               </View>
-            </TelemetryCard>
-          </View>
-        ) : null}
-      </ScrollView>
+            </View>
+          ) : null}
+        </TelemetryModal>
 
-      {/* Live QR Scanner Modal */}
-      <TelemetryModal
-        visible={scannerOpen}
-        title="Scan Nodework QR"
-        subtitle="POINT CAMERA AT PEER'S HANDSHAKE CODE"
-        onClose={() => setScannerOpen(false)}
-      >
-        <View style={styles.cameraWrap}>
-          <CameraView
-            style={StyleSheet.absoluteFill}
-            barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
-            onBarcodeScanned={({ data }) => handleQRScanned(data)}
-          />
-        </View>
-      </TelemetryModal>
-    </SafeAreaView>
+        {/* ================================================================ */}
+        {/* MODAL 3 & 4: External Social URL / vCard / Informational QR      */}
+        {/* ================================================================ */}
+        <TelemetryModal
+          visible={Boolean(parsedPayloadModal)}
+          title={
+            parsedPayloadModal?.kind === 'social_url'
+              ? 'External Contact Card'
+              : parsedPayloadModal?.kind === 'vcard'
+                ? 'Digital Business Card'
+                : parsedPayloadModal?.kind === 'plain_text'
+                  ? parsedPayloadModal.label
+                  : 'Decoded Payload'
+          }
+          subtitle={
+            parsedPayloadModal?.kind === 'social_url'
+              ? `${parsedPayloadModal.platformLabel} PROFILE DETECTED`
+              : parsedPayloadModal?.kind === 'vcard'
+                ? 'VCARD CONTACT TELEMETRY'
+                : 'UNIVERSAL QR DECODER'
+          }
+          accent="cyan"
+          onClose={() => setParsedPayloadModal(null)}
+        >
+          {parsedPayloadModal?.kind === 'social_url' ? (
+            <View style={{ gap: spacing.md }}>
+              <View style={styles.modalProfileRow}>
+                <OrbitalAvatar
+                  name={parsedPayloadModal.displayName}
+                  size={48}
+                  ringColor={active.primaryAccent}
+                  ringWidth={1.8}
+                />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <TelemetryBadge
+                    label={parsedPayloadModal.platformLabel}
+                    tone="cyan"
+                    icon={<Globe size={10} color={active.primaryAccent} />}
+                  />
+                  <Text style={typography.h3}>{parsedPayloadModal.displayName}</Text>
+                  <Text style={typography.telemetryMeta}>{parsedPayloadModal.handle}</Text>
+                </View>
+              </View>
+
+              <View style={styles.decodedBox}>
+                <Text style={typography.telemetryMeta} numberOfLines={2}>
+                  {parsedPayloadModal.url}
+                </Text>
+              </View>
+
+              <View style={{ gap: spacing.sm }}>
+                <TelemetryButton
+                  label="SAVE TO PRIVATE VAULT"
+                  onPress={() => handleSaveExternalToVault(parsedPayloadModal)}
+                  variant="cyan"
+                  icon={<BookmarkPlus size={14} color={active.primaryAccent} />}
+                />
+                <TelemetryButton
+                  label="OPEN PROFILE"
+                  onPress={() => {
+                    const url = parsedPayloadModal.url;
+                    setParsedPayloadModal(null);
+                    Linking.openURL(url).catch(() =>
+                      showToast('Could not open external URL.')
+                    );
+                  }}
+                  variant="carbon"
+                  icon={<ExternalLink size={14} color={colors.textPrimary} />}
+                />
+              </View>
+            </View>
+          ) : null}
+
+          {parsedPayloadModal?.kind === 'vcard' ? (
+            <View style={{ gap: spacing.md }}>
+              <View style={styles.modalProfileRow}>
+                <OrbitalAvatar
+                  name={parsedPayloadModal.fullName}
+                  size={48}
+                  ringColor={active.primaryAccent}
+                  ringWidth={1.8}
+                />
+                <View style={{ flex: 1, gap: 2 }}>
+                  <Text style={typography.h3}>{parsedPayloadModal.fullName}</Text>
+                  <Text style={typography.telemetryMeta}>
+                    {[parsedPayloadModal.title, parsedPayloadModal.company]
+                      .filter(Boolean)
+                      .join(' · ') || 'Digital Business Card'}
+                  </Text>
+                </View>
+              </View>
+
+              <View style={styles.decodedBox}>
+                {parsedPayloadModal.phone ? (
+                  <View style={styles.inlineRow}>
+                    <Phone size={12} color={active.primaryAccent} />
+                    <Text style={typography.telemetryMeta}>{parsedPayloadModal.phone}</Text>
+                  </View>
+                ) : null}
+                {parsedPayloadModal.email ? (
+                  <View style={styles.inlineRow}>
+                    <Mail size={12} color={active.primaryAccent} />
+                    <Text style={typography.telemetryMeta}>{parsedPayloadModal.email}</Text>
+                  </View>
+                ) : null}
+                {parsedPayloadModal.url ? (
+                  <View style={styles.inlineRow}>
+                    <Globe size={12} color={active.steelSlate} />
+                    <Text style={typography.telemetryMeta} numberOfLines={1}>
+                      {parsedPayloadModal.url}
+                    </Text>
+                  </View>
+                ) : null}
+              </View>
+
+              <TelemetryButton
+                label="SAVE TO PRIVATE VAULT"
+                onPress={() => handleSaveExternalToVault(parsedPayloadModal)}
+                variant="cyan"
+                icon={<UserPlus size={14} color={active.primaryAccent} />}
+              />
+            </View>
+          ) : null}
+
+          {parsedPayloadModal?.kind === 'plain_text' ? (
+            <View style={{ gap: spacing.md }}>
+              <View style={styles.decodedBox}>
+                <Text style={typography.body}>{parsedPayloadModal.text}</Text>
+              </View>
+              <TelemetryButton
+                label="COPY TEXT"
+                onPress={async () => {
+                  const text = parsedPayloadModal.text;
+                  setParsedPayloadModal(null);
+                  await copyTextToClipboard(text);
+                  showToast('Decoded text copied.');
+                }}
+                variant="cyan"
+                icon={<Copy size={14} color={active.primaryAccent} />}
+              />
+            </View>
+          ) : null}
+        </TelemetryModal>
+
+        {/* Glassmorphism Feedback Toast */}
+        <LilacGlassToast
+          visible={Boolean(toast)}
+          message={toast?.message ?? ''}
+          actionLabel={toast?.actionLabel}
+          onAction={toast?.onAction}
+          durationMs={4000}
+          onDismiss={() => setToast(null)}
+        />
+      </SafeAreaView>
+    </CosmosBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bgObsidian },
-  scroll: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  safe: { flex: 1 },
+  scroll: { paddingTop: spacing.md, gap: spacing.md },
+  header: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
   modeBar: {
     flexDirection: 'row',
-    backgroundColor: colors.bgCarbon,
-    borderRadius: radii.sm,
+    backgroundColor: 'rgba(19, 27, 46, 0.72)',
+    borderRadius: radii.md,
     borderWidth: 1,
-    borderColor: colors.borderTitanium,
-    padding: 3,
+    borderColor: colors.borderPearlescent,
+    padding: 4,
     gap: 4,
   },
   modeBtn: {
@@ -456,36 +1085,115 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 5,
-    paddingVertical: 9,
+    gap: 6,
+    paddingVertical: 10,
+    borderRadius: radii.sm,
+  },
+  rowBetween: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
+  inlineRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  passInner: {
+    gap: spacing.md,
+  },
+  identityRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  qrStage: {
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingVertical: spacing.xs,
+  },
+  qrFrame: {
+    padding: 14,
+    backgroundColor: '#FFFFFF',
+    borderRadius: radii.md,
+    borderWidth: 2,
+  },
+  passActions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  scannerBox: {
+    height: 240,
+    position: 'relative',
+    justifyContent: 'center',
+    alignItems: 'center',
+    overflow: 'hidden',
+  },
+  reticleOverlay: {
+    position: 'absolute',
+    top: 0,
+    right: 0,
+    bottom: 0,
+    left: 0,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+    backgroundColor: 'rgba(11, 16, 27, 0.25)',
+  },
+  reticleWindow: {
+    width: 156,
+    height: 156,
+    position: 'relative',
+  },
+  reticleHint: {
+    fontFamily: fonts.mono,
+    fontSize: 10,
+    letterSpacing: 0.8,
+    color: colors.textPrimary,
+    backgroundColor: 'rgba(11, 16, 27, 0.78)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
     borderRadius: radii.xs,
   },
-  modeBtnActive: {
-    backgroundColor: colors.cyanGlow,
+  cameraPlaceholder: {
+    padding: spacing.lg,
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  scannerBtnRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    marginTop: 2,
+  },
+  cameraIconCircle: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
     borderWidth: 1,
-    borderColor: colors.cyanBorder,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  qrFrame: {
-    padding: 12,
-    backgroundColor: '#FFFFFF',
+  modalProfileRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.md,
+  },
+  badgeWrap: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.xs,
+  },
+  decodedBox: {
+    padding: spacing.md,
     borderRadius: radii.sm,
-    borderWidth: 2,
-    borderColor: colors.accentCyan,
-  },
-  bigCode: {
-    fontFamily: fonts.mono,
-    fontSize: 30,
-    letterSpacing: 6,
-    color: colors.accentCyan,
-    fontVariant: ['tabular-nums'],
-  },
-  ocrActions: { flexDirection: 'row', gap: spacing.sm, marginTop: 4 },
-  cameraWrap: {
-    height: 280,
-    borderRadius: radii.sm,
-    overflow: 'hidden',
     borderWidth: 1,
-    borderColor: colors.accentCyan,
+    borderColor: colors.borderPearlescent,
+    backgroundColor: 'rgba(11, 16, 27, 0.65)',
+    gap: 6,
   },
 });

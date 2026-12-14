@@ -25,11 +25,13 @@ import {
 } from '../../components/ui';
 import { useNetworkStore } from '../../store/useNetworkStore';
 import { useEventArenaStore } from '../../store/useEventArenaStore';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { classifySeniority } from '../../services/eventArenaService';
 import { openLinkedInProfile } from '../../services/notificationService';
 
 export default function ContactsDirectoryScreen() {
   const router = useRouter();
+  const layout = useResponsiveLayout();
   const searchQuery = useNetworkStore((s) => s.searchQuery);
   const setSearchQuery = useNetworkStore((s) => s.setSearchQuery);
   const getFilteredNodes = useNetworkStore((s) => s.getFilteredNodes);
@@ -51,11 +53,27 @@ export default function ContactsDirectoryScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+      <ScrollView
+        contentContainerStyle={[
+          styles.scroll,
+          {
+            paddingHorizontal: layout.horizontalPadding,
+            paddingBottom: layout.tabScrollBottomPadding,
+            maxWidth: layout.contentMaxWidth,
+            width: '100%',
+            alignSelf: 'center',
+          },
+        ]}
+        showsVerticalScrollIndicator={false}
+      >
         <View style={styles.header}>
-          <View>
-            <Text style={typography.telemetryLabel}>NETWORK DIRECTORY // INDEX</Text>
-            <Text style={typography.h1}>All Nodes</Text>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text style={typography.telemetryLabel} numberOfLines={1}>
+              NETWORK DIRECTORY // INDEX
+            </Text>
+            <Text style={typography.h1} numberOfLines={1}>
+              All Nodes
+            </Text>
           </View>
           <TelemetryBadge
             label={`${nodes.length + scannedContacts.length} TOTAL`}
@@ -239,8 +257,8 @@ export default function ContactsDirectoryScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.bgObsidian },
-  scroll: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
-  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  scroll: { paddingTop: spacing.md, gap: spacing.md },
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   searchWrap: { position: 'relative', flexDirection: 'row', alignItems: 'center' },
   searchIcon: { position: 'absolute', left: 12, zIndex: 2 },
   rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
