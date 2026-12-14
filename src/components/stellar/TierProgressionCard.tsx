@@ -7,6 +7,7 @@ import { getStellarProgression } from '../../constants/stellarTiers';
 import { useActiveTheme } from '../../hooks/useActiveTheme';
 import { GlassBlockCard } from '../ui/GlassBlockCard';
 import { StellarPlanetOrb } from './StellarPlanetOrb';
+import { CelestialTierIcon } from './CelestialTierIcon';
 
 interface TierProgressionCardProps {
   score: number;
@@ -40,6 +41,7 @@ export function TierProgressionCard({
         <View style={styles.topRow}>
           <View style={styles.tagRow}>
             <View style={[styles.rolePill, { borderColor: active.badgeBorder }]}>
+              <CelestialTierIcon tier={current.tierNumber} size={16} />
               <Text style={[styles.rolePillText, { color: active.badgeText }]}>
                 TIER 0{current.tierNumber} • {current.roleTag}
               </Text>
@@ -66,18 +68,32 @@ export function TierProgressionCard({
           />
 
           <View style={styles.metaCol}>
-            <Text style={[typography.h1, { color: active.primaryAccent }]}>{current.name}</Text>
+            <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+              style={[typography.h1, { color: active.primaryAccent }]}
+            >
+              {current.name}
+            </Text>
 
             <View style={styles.tempRow}>
               <Thermometer size={12} color={active.primaryAccent} />
-              <Text style={typography.telemetryMeta}>
+              <Text style={[typography.telemetryMeta, { flexShrink: 1 }]}>
                 {current.temperatureLabel} • {current.massLabel}
               </Text>
             </View>
 
             <View style={styles.scoreRow}>
-              <Text style={styles.scoreValue}>{score}</Text>
-              <Text style={typography.telemetryLabel}>NETWORK PTS</Text>
+              <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+                style={styles.scoreValue}
+              >
+                {score}
+              </Text>
+              <Text style={[typography.telemetryLabel, { flexShrink: 1 }]}>NETWORK PTS</Text>
             </View>
 
             {gpsSessionVerified ? (
@@ -99,7 +115,7 @@ export function TierProgressionCard({
         {/* Smooth Gradient Progress Bar */}
         <View style={styles.progressSection}>
           <View style={styles.progressHeader}>
-            <Text style={typography.telemetryLabel}>
+            <Text style={[typography.telemetryLabel, { flex: 1, flexShrink: 1 }]}>
               {next
                 ? `${score} / ${next.minScore} PTS TO ${next.name.toUpperCase()}`
                 : `${score} PTS • MAX STELLAR LUMINOSITY`}
@@ -146,11 +162,16 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   rolePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
     borderWidth: 1,
     borderRadius: radii.sm,
     paddingHorizontal: 8,
     paddingVertical: 3,
     backgroundColor: 'rgba(9, 14, 24, 0.55)',
+    maxWidth: '100%',
+    flexShrink: 1,
   },
   rolePillText: {
     fontFamily: fonts.mono,
@@ -175,16 +196,19 @@ const styles = StyleSheet.create({
   },
   metaCol: {
     flex: 1,
+    minWidth: 0,
     gap: 5,
   },
   tempRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 5,
+    flexWrap: 'wrap',
   },
   scoreRow: {
     flexDirection: 'row',
     alignItems: 'baseline',
+    flexWrap: 'wrap',
     gap: 6,
     marginTop: 2,
   },
@@ -220,6 +244,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.xs,
   },
   progressTrack: {
     height: 7,

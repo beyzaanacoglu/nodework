@@ -9,11 +9,12 @@ import {
   TextStyle,
   View,
 } from 'react-native';
-import Svg, { Circle, Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
+import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { Crown, Flame, Sparkles, TrendingUp, Users, Zap } from 'lucide-react-native';
 import { colors, fonts, radii, spacing, typography } from '../../theme/theme';
 import { GlassBlockCard, OrbitalAvatar, TelemetryBadge, TelemetryButton } from '../ui';
+import { CelestialTierIcon } from '../stellar/CelestialTierIcon';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useNetworkStore } from '../../store/useNetworkStore';
 import { useEventArenaStore } from '../../store/useEventArenaStore';
@@ -158,7 +159,6 @@ function CelestialEvolutionBadge({ tier, size = 44, shockwaveKey = 0 }: Celestia
     ]).start();
   }, [shockwaveKey, badgeScale, shockScale, shockOpacity]);
 
-  const gradId = `tierGrad_${tier.id}_${size}`;
   const half = size / 2;
 
   return (
@@ -189,7 +189,7 @@ function CelestialEvolutionBadge({ tier, size = 44, shockwaveKey = 0 }: Celestia
               width: size + 10,
               height: size + 10,
               borderRadius: (size + 10) / 2,
-              borderColor: colors.nodeSelected,
+              borderColor: tier.secondaryColor,
               opacity: chromaticPulse.interpolate({
                 inputRange: [0, 1],
                 outputRange: [0.32, 0.82],
@@ -208,43 +208,7 @@ function CelestialEvolutionBadge({ tier, size = 44, shockwaveKey = 0 }: Celestia
       ) : null}
 
       <Animated.View style={{ transform: [{ scale: badgeScale }] }}>
-        <Svg width={size} height={size} viewBox={`0 0 ${size} ${size}`}>
-          <Defs>
-            <LinearGradient id={gradId} x1="0%" y1="0%" x2="100%" y2="100%">
-              <Stop offset="0%" stopColor={tier.primaryColor} stopOpacity="1" />
-              <Stop
-                offset="50%"
-                stopColor={tier.isChromatic ? '#C4B5FD' : tier.primaryColor}
-                stopOpacity="1"
-              />
-              <Stop offset="100%" stopColor={tier.secondaryColor} stopOpacity="0.85" />
-            </LinearGradient>
-          </Defs>
-          <Circle
-            cx={half}
-            cy={half}
-            r={half - 2}
-            fill={tier.glowFill}
-            stroke={`url(#${gradId})`}
-            strokeWidth={tier.isChromatic ? 2.2 : 1.7}
-          />
-          <Circle
-            cx={half}
-            cy={half}
-            r={half - 7}
-            fill="none"
-            stroke={tier.primaryColor}
-            strokeOpacity={0.45}
-            strokeWidth={1}
-            strokeDasharray={tier.tierNumber >= 3 ? '3 3' : undefined}
-          />
-          <Circle cx={half} cy={half} r={Math.max(4, size * 0.14)} fill={`url(#${gradId})`} />
-        </Svg>
-        <View style={styles.badgeNumOverlay} pointerEvents="none">
-          <Text style={[styles.badgeNumText, { color: colors.bgObsidian }]}>
-            {tier.tierNumber}
-          </Text>
-        </View>
+        <CelestialTierIcon tier={tier.tierNumber} size={size} />
       </Animated.View>
     </View>
   );
@@ -519,13 +483,18 @@ export function TelemetryLeaderboardView() {
                   <Text style={[styles.podiumRank, { color: podiumSecond.tier.primaryColor }]}>
                     #02
                   </Text>
-                  <OrbitalAvatar
-                    name={podiumSecond.displayName}
-                    photoUrl={podiumSecond.photoUrl}
-                    size={42}
-                    ringColor={podiumSecond.tier.primaryColor}
-                    ringWidth={1.8}
-                  />
+                  <View style={styles.podiumAvatarWrap}>
+                    <OrbitalAvatar
+                      name={podiumSecond.displayName}
+                      photoUrl={podiumSecond.photoUrl}
+                      size={42}
+                      ringColor={podiumSecond.tier.primaryColor}
+                      ringWidth={1.8}
+                    />
+                    <View style={styles.podiumTierPin}>
+                      <CelestialTierIcon tier={podiumSecond.tier.tierNumber} size={22} />
+                    </View>
+                  </View>
                   <Text style={styles.podiumName} numberOfLines={1}>
                     {podiumSecond.displayName.split(' ')[0]}
                   </Text>
@@ -574,13 +543,18 @@ export function TelemetryLeaderboardView() {
                     #01
                   </Text>
                 </View>
-                <OrbitalAvatar
-                  name={podiumFirst.displayName}
-                  photoUrl={podiumFirst.photoUrl}
-                  size={52}
-                  ringColor={podiumFirst.tier.primaryColor}
-                  ringWidth={2.2}
-                />
+                <View style={styles.podiumAvatarWrap}>
+                  <OrbitalAvatar
+                    name={podiumFirst.displayName}
+                    photoUrl={podiumFirst.photoUrl}
+                    size={52}
+                    ringColor={podiumFirst.tier.primaryColor}
+                    ringWidth={2.2}
+                  />
+                  <View style={styles.podiumTierPinHero}>
+                    <CelestialTierIcon tier={podiumFirst.tier.tierNumber} size={26} />
+                  </View>
+                </View>
                 <Text style={styles.podiumName} numberOfLines={1}>
                   {podiumFirst.displayName.split(' ')[0]}
                 </Text>
@@ -603,13 +577,18 @@ export function TelemetryLeaderboardView() {
                   <Text style={[styles.podiumRank, { color: podiumThird.tier.primaryColor }]}>
                     #03
                   </Text>
-                  <OrbitalAvatar
-                    name={podiumThird.displayName}
-                    photoUrl={podiumThird.photoUrl}
-                    size={42}
-                    ringColor={podiumThird.tier.primaryColor}
-                    ringWidth={1.8}
-                  />
+                  <View style={styles.podiumAvatarWrap}>
+                    <OrbitalAvatar
+                      name={podiumThird.displayName}
+                      photoUrl={podiumThird.photoUrl}
+                      size={42}
+                      ringColor={podiumThird.tier.primaryColor}
+                      ringWidth={1.8}
+                    />
+                    <View style={styles.podiumTierPin}>
+                      <CelestialTierIcon tier={podiumThird.tier.tierNumber} size={22} />
+                    </View>
+                  </View>
                   <Text style={styles.podiumName} numberOfLines={1}>
                     {podiumThird.displayName.split(' ')[0]}
                   </Text>
@@ -822,6 +801,28 @@ const styles = StyleSheet.create({
     paddingHorizontal: 6,
     alignItems: 'center',
     gap: 4,
+  },
+  podiumAvatarWrap: {
+    position: 'relative',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 4,
+  },
+  podiumTierPin: {
+    position: 'absolute',
+    bottom: -5,
+    right: -7,
+    backgroundColor: 'rgba(11, 16, 27, 0.9)',
+    borderRadius: 12,
+    padding: 1,
+  },
+  podiumTierPinHero: {
+    position: 'absolute',
+    bottom: -6,
+    right: -8,
+    backgroundColor: 'rgba(11, 16, 27, 0.92)',
+    borderRadius: 14,
+    padding: 1,
   },
   crownRow: {
     flexDirection: 'row',
