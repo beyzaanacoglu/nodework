@@ -1,8 +1,8 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import BottomSheet, { BottomSheetView } from '@gorhom/bottom-sheet';
+import BottomSheet, { BottomSheetBackgroundProps, BottomSheetView } from '@gorhom/bottom-sheet';
 import { BlurView } from 'expo-blur';
 import {
   ArrowUpRight,
@@ -62,6 +62,20 @@ export default function FocusNetworkScreen() {
     bottomSheetRef.current?.close();
     router.push(`/chat/${node.connectionId}`);
   };
+
+  const renderSheetBackground = useCallback(
+    ({ style }: BottomSheetBackgroundProps) => (
+      <View style={[style, styles.sheetBg, { borderColor: colors.nodeSelected }]}>
+        <BlurView
+          tint={glass.blurTint}
+          intensity={glass.modalIntensity}
+          style={StyleSheet.absoluteFill}
+        />
+        <View style={[StyleSheet.absoluteFill, { backgroundColor: active.glassFill }]} />
+      </View>
+    ),
+    [active.glassFill]
+  );
 
   return (
     <CosmosBackdrop>
@@ -152,16 +166,7 @@ export default function FocusNetworkScreen() {
           snapPoints={snapPoints}
           enablePanDownToClose
           onClose={() => setSelectedNode(null)}
-          backgroundComponent={({ style }) => (
-            <View style={[style, styles.sheetBg, { borderColor: colors.nodeSelected }]}>
-              <BlurView
-                tint={glass.blurTint}
-                intensity={glass.modalIntensity}
-                style={StyleSheet.absoluteFill}
-              />
-              <View style={[StyleSheet.absoluteFill, { backgroundColor: active.glassFill }]} />
-            </View>
-          )}
+          backgroundComponent={renderSheetBackground}
           handleIndicatorStyle={{ backgroundColor: colors.nodeSelected, width: 38, height: 3 }}
         >
           <BottomSheetView style={styles.sheetContent}>

@@ -105,7 +105,7 @@ export function LilacGlassToast({
             hitSlop={10}
             style={({ pressed }) => [styles.closeBtn, pressed && { opacity: 0.65 }]}
             accessibilityRole="button"
-            accessibilityLabel="Bildirimi kapat"
+            accessibilityLabel="Dismiss notification"
           >
             <X size={15} color="#E9D5FF" />
           </Pressable>

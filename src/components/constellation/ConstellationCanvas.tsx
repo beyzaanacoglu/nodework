@@ -8,14 +8,25 @@ import {
   Text,
   View,
 } from 'react-native';
-import Svg, { Circle, G, Line } from 'react-native-svg';
+import Svg, { Circle, CircleProps, G, Line, LineProps } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
 import { colors, fonts, typography } from '../../theme/theme';
 import { FocusNode, UserProfile } from '../../types/models';
 import { OrbitalAvatar } from '../ui';
 
-const AnimatedLine = Animated.createAnimatedComponent(Line);
-const AnimatedCircle = Animated.createAnimatedComponent(Circle);
+// Strip RN-only `collapsable` injected by Animated.createAnimatedComponent so it never leaks onto DOM <line>/<circle> on Web
+const SafeLine = React.forwardRef<Line, LineProps & { collapsable?: boolean }>(
+  ({ collapsable: _collapsable, ...props }, ref) => <Line ref={ref} {...props} />
+);
+SafeLine.displayName = 'SafeLine';
+
+const SafeCircle = React.forwardRef<Circle, CircleProps & { collapsable?: boolean }>(
+  ({ collapsable: _collapsable, ...props }, ref) => <Circle ref={ref} {...props} />
+);
+SafeCircle.displayName = 'SafeCircle';
+
+const AnimatedLine = Animated.createAnimatedComponent(SafeLine);
+const AnimatedCircle = Animated.createAnimatedComponent(SafeCircle);
 
 interface ConstellationCanvasProps {
   currentUser: UserProfile | null;

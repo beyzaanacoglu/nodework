@@ -153,9 +153,9 @@ export default function EventArenaScreen() {
   };
 
   const handleLeaveEvent = async () => {
-    const eventTitle = activeEvent?.name ?? 'bu etkinlik';
+    const eventTitle = activeEvent?.name ?? 'this event';
     await checkOut();
-    setLeaveToastMessage(`Artık ${eventTitle} etkinliğinde katılımcı değilsiniz.`);
+    setLeaveToastMessage(`You are no longer an attendee of ${eventTitle}.`);
   };
 
   return (
