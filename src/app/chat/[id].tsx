@@ -32,6 +32,7 @@ import { colors, fonts, radii, spacing, typography } from '../../theme/theme';
 import {
   CosmosBackdrop,
   GlassBlockCard,
+  LilacGlassToast,
   OrbitalAvatar,
   TelemetryBadge,
 } from '../../components/ui';
@@ -45,6 +46,7 @@ import { sendDirectMessage, subscribeToDirectMessages } from '../../services/cha
 import { loadDemoChatMessages, saveDemoChatMessages } from '../../utils/demoPersistence';
 import { formatProvenanceBadge } from '../../utils/qrParser';
 import { ORGANIC_WARMTH_DELTAS } from '../../utils/warmthAndPoints';
+import { triggerExchangeId } from '../../utils/exchangeId';
 
 interface ContactPayload {
   fullName: string;
@@ -185,6 +187,7 @@ export default function DirectChatScreen() {
 
   const [draft, setDraft] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [exchangeToast, setExchangeToast] = useState<string | null>(null);
 
   const handleCopyField = (key: string, label: string, value: string) => {
     Haptics.selectionAsync().catch(() => {});
@@ -230,16 +233,19 @@ export default function DirectChatScreen() {
         senderUid: profile.uid,
         contactPayload: payload,
       }).catch(() => {});
-      return;
+    } else {
+      const createdAt = Date.now();
+      appendDemoMessage({
+        id: `payload_${createdAt}`,
+        sender: 'me',
+        contactPayload: payload,
+        createdAt,
+        timestamp: formatMessageTime(createdAt),
+      });
     }
-    const createdAt = Date.now();
-    appendDemoMessage({
-      id: `payload_${createdAt}`,
-      sender: 'me',
-      contactPayload: payload,
-      createdAt,
-      timestamp: formatMessageTime(createdAt),
-    });
+
+    const res = await triggerExchangeId({ peerNode: node, skipNativeShare: true });
+    setExchangeToast(res.toastMessage);
   };
 
   const handleSendPhoto = async () => {
@@ -270,9 +276,9 @@ export default function DirectChatScreen() {
 
   return (
     <CosmosBackdrop>
-      <SafeAreaView style={styles.safe} edges={['top', 'bottom']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'bottom', 'left', 'right']}>
         {/* Top Chat Header */}
-        <View style={styles.header}>
+        <View style={[styles.header, { paddingTop: layout.topHeaderPadding }]}>
           <Pressable onPress={() => router.back()} style={styles.iconBtn}>
             <ArrowLeft size={16} color={colors.textPrimary} />
           </Pressable>
@@ -282,8 +288,13 @@ export default function DirectChatScreen() {
             size={38}
             ringColor={active.glassRim}
           />
-          <View style={{ flex: 1 }}>
-            <Text style={typography.planetTitle} numberOfLines={1}>
+          <View style={{ flex: 1, minWidth: 0 }}>
+            <Text
+              style={typography.planetTitle}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+            >
               {node?.peer.displayName ?? 'Direct Orbit Chat'}
             </Text>
             <Text style={typography.telemetryMeta} numberOfLines={1}>
@@ -473,6 +484,13 @@ export default function DirectChatScreen() {
             </Pressable>
           </View>
         </KeyboardAvoidingView>
+
+        <LilacGlassToast
+          visible={Boolean(exchangeToast)}
+          message={exchangeToast ?? ''}
+          durationMs={4000}
+          onDismiss={() => setExchangeToast(null)}
+        />
       </SafeAreaView>
     </CosmosBackdrop>
   );

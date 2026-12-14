@@ -237,11 +237,12 @@ export default function EventArenaScreen() {
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
           {
+            paddingTop: layout.topHeaderPadding,
             paddingHorizontal: layout.horizontalPadding,
             paddingBottom: layout.tabScrollBottomPadding,
             maxWidth: layout.contentMaxWidth,
@@ -257,7 +258,12 @@ export default function EventArenaScreen() {
             <Text style={typography.telemetryLabel} numberOfLines={1}>
               EVENT ARENA // LIVE TELEMETRY
             </Text>
-            <Text style={typography.h1} numberOfLines={1}>
+            <Text
+              style={[typography.h1, { fontSize: layout.h1FontSize }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+            >
               Summit Arena
             </Text>
           </View>
@@ -379,6 +385,9 @@ export default function EventArenaScreen() {
               style={[styles.tabBtn, tab === item.key && styles.tabBtnActive]}
             >
               <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
                 style={[
                   typography.telemetryLabel,
                   tab === item.key && { color: colors.accentCyan },

@@ -13,6 +13,7 @@ import {
   ArrowLeft,
   Bell,
   Coffee,
+  Contact,
   ExternalLink,
   FileText,
   Lock,
@@ -45,6 +46,7 @@ import { useActiveTheme } from '../../hooks/useActiveTheme';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { classifySeniority } from '../../services/eventArenaService';
 import { formatProvenanceBadge } from '../../utils/qrParser';
+import { triggerExchangeId } from '../../utils/exchangeId';
 import { TimelineEventType } from '../../types/models';
 
 type DetailTab = 'timeline' | 'vault' | 'reminders';
@@ -215,11 +217,12 @@ export default function ContactDossierScreen() {
 
   return (
     <CosmosBackdrop>
-      <SafeAreaView style={styles.safe} edges={['top']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
         <ScrollView
           contentContainerStyle={[
             styles.scroll,
             {
+              paddingTop: layout.topHeaderPadding,
               paddingHorizontal: layout.horizontalPadding,
               paddingBottom: layout.screenScrollBottomPadding,
               maxWidth: layout.contentMaxWidth,
@@ -276,7 +279,12 @@ export default function ContactDossierScreen() {
               />
               <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
                 <View style={styles.inlineRow}>
-                  <Text style={typography.h2} numberOfLines={1}>
+                  <Text
+                    style={[typography.h2, { fontSize: layout.h2FontSize, flexShrink: 1 }]}
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
+                  >
                     {node.peer.displayName}
                   </Text>
                   {isCLevel ? <TelemetryBadge label="C-LEVEL" tone="crimson" /> : null}
@@ -298,6 +306,18 @@ export default function ContactDossierScreen() {
               <TelemetryBadge label={`WARMTH ${node.warmthScore}%`} tone="cyan" />
               <TelemetryBadge label={`MET ${formatDate(node.connection.createdAt)}`} tone="neutral" />
               <TelemetryBadge label={formatProvenanceBadge(node.connection)} tone="neutral" />
+            </View>
+            <View style={{ marginTop: spacing.md }}>
+              <TelemetryButton
+                label="EXCHANGE ID"
+                onPress={async () => {
+                  const res = await triggerExchangeId({ peerNode: node });
+                  setToastMessage(res.toastMessage);
+                }}
+                variant="cyan"
+                size="sm"
+                icon={<Contact size={13} color={active.primaryAccent} />}
+              />
             </View>
           </GlassBlockCard>
 
@@ -326,6 +346,9 @@ export default function ContactDossierScreen() {
                 ]}
               >
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
                   style={[
                     typography.telemetryLabel,
                     tab === t.key && { color: active.primaryAccent },

@@ -206,11 +206,12 @@ export default function ProfileScreen() {
 
   return (
     <CosmosBackdrop>
-      <SafeAreaView style={styles.safe} edges={['top']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
         <ScrollView
           contentContainerStyle={[
             styles.scroll,
             {
+              paddingTop: layout.topHeaderPadding,
               paddingHorizontal: layout.horizontalPadding,
               paddingBottom: layout.tabScrollBottomPadding,
               maxWidth: layout.contentMaxWidth,
@@ -222,11 +223,16 @@ export default function ProfileScreen() {
         >
           {/* Top Header: Display Name, Tier Tag & Dual-Mode Theme Toggle */}
           <View style={styles.header}>
-            <View style={{ flex: 1 }}>
-              <Text style={typography.telemetryLabel}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={typography.telemetryLabel} numberOfLines={1}>
                 TIER 0{active.tier.tierNumber} • {active.tier.roleTag}
               </Text>
-              <Text style={typography.h1} numberOfLines={1}>
+              <Text
+                style={[typography.h1, { fontSize: layout.h1FontSize }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
                 {profile?.displayName || 'Operator'}
               </Text>
             </View>
@@ -496,12 +502,13 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
   themeToggleRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
     padding: spacing.md,
     gap: spacing.sm,
   },
-  themeLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 },
+  themeLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1, minWidth: 160 },
   modePill: {
     paddingHorizontal: 10,
     paddingVertical: 7,
@@ -549,8 +556,10 @@ const styles = StyleSheet.create({
   },
   pastFooter: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.xs,
     marginTop: spacing.xs,
     paddingTop: spacing.sm,
     borderTopWidth: 1,

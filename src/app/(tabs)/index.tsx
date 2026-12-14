@@ -17,6 +17,7 @@ import { colors, glass, radii, spacing, typography } from '../../theme/theme';
 import {
   CosmosBackdrop,
   GlassBlockCard,
+  LilacGlassToast,
   OrbitalAvatar,
   TelemetryBadge,
   TelemetryButton,
@@ -29,6 +30,7 @@ import { useActiveTheme } from '../../hooks/useActiveTheme';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { classifySeniority } from '../../services/eventArenaService';
 import { formatProvenanceBadge } from '../../utils/qrParser';
+import { triggerExchangeId } from '../../utils/exchangeId';
 import { FocusNode } from '../../types/models';
 
 export default function FocusNetworkScreen() {
@@ -41,9 +43,15 @@ export default function FocusNetworkScreen() {
   const active = useActiveTheme();
   const layout = useResponsiveLayout();
 
-  const [selectedNode, setSelectedNode] = useState<FocusNode | null>(null);
+  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
+  const [exchangeToast, setExchangeToast] = useState<string | null>(null);
   const bottomSheetRef = useRef<BottomSheet>(null);
   const snapPoints = useMemo(() => ['40%', '66%'], []);
+
+  const selectedNode = useMemo(
+    () => (selectedNodeId ? allNodes.find((n) => n.connectionId === selectedNodeId) ?? null : null),
+    [allNodes, selectedNodeId]
+  );
 
   const avgWarmth = useMemo(() => {
     if (focusNodes.length === 0) return 0;
@@ -52,8 +60,13 @@ export default function FocusNetworkScreen() {
   }, [focusNodes]);
 
   const handleVectorLocked = (node: FocusNode) => {
-    setSelectedNode(node);
+    setSelectedNodeId(node.connectionId);
     bottomSheetRef.current?.snapToIndex(0);
+  };
+
+  const handleExchangeIdWithNode = async (node: FocusNode) => {
+    const result = await triggerExchangeId({ peerNode: node });
+    setExchangeToast(result.toastMessage);
   };
 
   const openFullDossier = (node: FocusNode) => {
@@ -82,11 +95,12 @@ export default function FocusNetworkScreen() {
 
   return (
     <CosmosBackdrop>
-      <SafeAreaView style={styles.safe} edges={['top']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
         <ScrollView
           contentContainerStyle={[
             styles.scroll,
             {
+              paddingTop: layout.topHeaderPadding,
               paddingHorizontal: layout.horizontalPadding,
               paddingBottom: layout.tabScrollBottomPadding,
               maxWidth: layout.contentMaxWidth,
@@ -102,7 +116,12 @@ export default function FocusNetworkScreen() {
               <Text style={typography.telemetryLabel} numberOfLines={1}>
                 TIER 0{active.tier.tierNumber} • {active.tier.roleTag}
               </Text>
-              <Text style={typography.h1} numberOfLines={1}>
+              <Text
+                style={[typography.h1, { fontSize: layout.h1FontSize }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
                 Focus Constellation
               </Text>
             </View>
@@ -145,7 +164,7 @@ export default function FocusNetworkScreen() {
               currentUser={profile}
               nodes={focusNodes}
               selectedNodeId={selectedNode?.connectionId ?? null}
-              onSelectNode={(n) => setSelectedNode(n)}
+              onSelectNode={(n) => setSelectedNodeId(n.connectionId)}
               onVectorLocked={handleVectorLocked}
               availableWidth={layout.availableContentWidth}
               availableHeight={layout.availableViewportHeight}
@@ -158,20 +177,45 @@ export default function FocusNetworkScreen() {
           {/* Glass-Block Telemetry Summary Strip */}
           <View style={styles.metricsRow}>
             <GlassBlockCard style={styles.metricCard}>
-              <Text style={typography.telemetryLabel}>ORBIT NODES</Text>
-              <Text style={[typography.h2, styles.tabular]}>
+              <Text style={typography.telemetryLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                ORBIT NODES
+              </Text>
+              <Text
+                style={[typography.h2, styles.tabular, { fontSize: layout.h2FontSize }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
                 {String(allNodes.length).padStart(2, '0')}
               </Text>
             </GlassBlockCard>
             <GlassBlockCard style={styles.metricCard}>
-              <Text style={typography.telemetryLabel}>AVG WARMTH</Text>
-              <Text style={[typography.h2, styles.tabular, { color: active.primaryAccent }]}>
+              <Text style={typography.telemetryLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                AVG WARMTH
+              </Text>
+              <Text
+                style={[
+                  typography.h2,
+                  styles.tabular,
+                  { color: active.primaryAccent, fontSize: layout.h2FontSize },
+                ]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
                 {avgWarmth}%
               </Text>
             </GlassBlockCard>
             <GlassBlockCard style={styles.metricCard}>
-              <Text style={typography.telemetryLabel}>NUDGES</Text>
-              <Text style={[typography.h2, styles.tabular]}>
+              <Text style={typography.telemetryLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                NUDGES
+              </Text>
+              <Text
+                style={[typography.h2, styles.tabular, { fontSize: layout.h2FontSize }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
                 {String(smartNudges.length).padStart(2, '0')}
               </Text>
             </GlassBlockCard>
@@ -184,7 +228,7 @@ export default function FocusNetworkScreen() {
           index={-1}
           snapPoints={snapPoints}
           enablePanDownToClose
-          onClose={() => setSelectedNode(null)}
+          onClose={() => setSelectedNodeId(null)}
           backgroundComponent={renderSheetBackground}
           handleIndicatorStyle={{ backgroundColor: colors.nodeSelected, width: 38, height: 3 }}
         >
@@ -201,7 +245,12 @@ export default function FocusNetworkScreen() {
                   />
                   <View style={{ flex: 1, gap: 2 }}>
                     <View style={styles.titleRow}>
-                      <Text style={typography.h2} numberOfLines={1}>
+                      <Text
+                        style={[typography.h2, { fontSize: layout.h2FontSize, flexShrink: 1 }]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.75}
+                      >
                         {selectedNode.peer.displayName}
                       </Text>
                       {classifySeniority(selectedNode.peer.title) === 'c_level' ? (
@@ -249,7 +298,7 @@ export default function FocusNetworkScreen() {
                   />
                   <TelemetryButton
                     label="EXCHANGE ID"
-                    onPress={() => openDirectChat(selectedNode)}
+                    onPress={() => handleExchangeIdWithNode(selectedNode)}
                     variant="carbon"
                     style={{ flex: 1 }}
                     icon={<Contact size={13} color={colors.textPrimary} />}
@@ -267,6 +316,13 @@ export default function FocusNetworkScreen() {
             ) : null}
           </BottomSheetView>
         </BottomSheet>
+
+        <LilacGlassToast
+          visible={Boolean(exchangeToast)}
+          message={exchangeToast ?? ''}
+          durationMs={4000}
+          onDismiss={() => setExchangeToast(null)}
+        />
       </SafeAreaView>
     </CosmosBackdrop>
   );

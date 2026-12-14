@@ -69,6 +69,7 @@ import {
   computeInitialWarmth,
   NETWORK_POINTS_REWARDS,
 } from '../../utils/warmthAndPoints';
+import { triggerExchangeId } from '../../utils/exchangeId';
 
 type ConnectHubMode = 'pass' | 'scan';
 
@@ -158,21 +159,8 @@ export default function ConnectScreen() {
   };
 
   const handleShareId = async () => {
-    Haptics.selectionAsync().catch(() => {});
-    if (Platform.OS === 'web') {
-      await copyTextToClipboard(verifiedSharePayload);
-      showToast('Verified Node Pass payload copied to clipboard.');
-      return;
-    }
-    try {
-      await Share.share({
-        title: 'Nodework Verified ID',
-        message: verifiedSharePayload,
-      });
-      showToast('Verified Node Pass shared.');
-    } catch {
-      showToast('Verified Node Pass ready to share.');
-    }
+    const res = await triggerExchangeId();
+    showToast(res.toastMessage);
   };
 
   const handleCopyVerifiedLink = async () => {
@@ -551,11 +539,12 @@ export default function ConnectScreen() {
 
   return (
     <CosmosBackdrop>
-      <SafeAreaView style={styles.safe} edges={['top']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
         <ScrollView
           contentContainerStyle={[
             styles.scroll,
             {
+              paddingTop: layout.topHeaderPadding,
               paddingHorizontal: layout.horizontalPadding,
               paddingBottom: layout.tabScrollBottomPadding,
               maxWidth: layout.contentMaxWidth,
@@ -572,7 +561,12 @@ export default function ConnectScreen() {
               <Text style={typography.telemetryLabel} numberOfLines={1}>
                 ORGANIC CONNECTION ENGINE
               </Text>
-              <Text style={typography.h1} numberOfLines={1}>
+              <Text
+                style={[typography.h1, { fontSize: layout.h1FontSize }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
                 Connect Hub
               </Text>
             </View>
@@ -613,6 +607,9 @@ export default function ConnectScreen() {
                     color={isActive ? active.primaryAccent : colors.textSecondary}
                   />
                   <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.75}
                     style={[
                       typography.telemetryLabel,
                       isActive && { color: active.primaryAccent },
@@ -664,7 +661,12 @@ export default function ConnectScreen() {
                       ringWidth={2}
                     />
                     <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                      <Text style={typography.h2} numberOfLines={1}>
+                      <Text
+                        style={[typography.h2, { fontSize: layout.h2FontSize }]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.75}
+                      >
                         {profile?.displayName ?? 'Nodework Operator'}
                       </Text>
                       <Text style={typography.telemetryMeta} numberOfLines={1}>

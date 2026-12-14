@@ -52,11 +52,12 @@ export default function ContactsDirectoryScreen() {
   });
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top']}>
+    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
       <ScrollView
         contentContainerStyle={[
           styles.scroll,
           {
+            paddingTop: layout.topHeaderPadding,
             paddingHorizontal: layout.horizontalPadding,
             paddingBottom: layout.tabScrollBottomPadding,
             maxWidth: layout.contentMaxWidth,
@@ -71,7 +72,12 @@ export default function ContactsDirectoryScreen() {
             <Text style={typography.telemetryLabel} numberOfLines={1}>
               NETWORK DIRECTORY // INDEX
             </Text>
-            <Text style={typography.h1} numberOfLines={1}>
+            <Text
+              style={[typography.h1, { fontSize: layout.h1FontSize }]}
+              numberOfLines={1}
+              adjustsFontSizeToFit
+              minimumFontScale={0.75}
+            >
               All Nodes
             </Text>
           </View>
@@ -261,8 +267,14 @@ const styles = StyleSheet.create({
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   searchWrap: { position: 'relative', flexDirection: 'row', alignItems: 'center' },
   searchIcon: { position: 'absolute', left: 12, zIndex: 2 },
-  rowBetween: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
-  inlineRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  rowBetween: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+  },
+  inlineRow: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
   segment: {
     flexDirection: 'row',
     backgroundColor: colors.bgCarbon,
