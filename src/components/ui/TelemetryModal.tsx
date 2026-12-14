@@ -2,8 +2,10 @@ import React from 'react';
 import {
   Modal,
   Pressable,
+  ScrollView,
   StyleSheet,
   Text,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { BlurView } from 'expo-blur';
@@ -28,6 +30,7 @@ export function TelemetryModal({
   onClose,
   children,
 }: TelemetryModalProps) {
+  const { width, height } = useWindowDimensions();
   const bracketColor =
     accent === 'crimson'
       ? colors.accentCrimson
@@ -41,13 +44,26 @@ export function TelemetryModal({
         <BlurView tint="dark" intensity={28} style={StyleSheet.absoluteFill} />
         <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
 
-        <View style={styles.sheet}>
+        <View
+          style={[
+            styles.sheet,
+            {
+              width: Math.min(width - spacing.lg * 2, 520),
+              maxHeight: height * 0.85,
+              alignSelf: 'center',
+            },
+          ]}
+        >
           <BlurView
             tint={glass.blurTint}
             intensity={glass.modalIntensity}
             style={StyleSheet.absoluteFill}
           />
-          <View style={styles.content}>
+          <ScrollView
+            contentContainerStyle={styles.content}
+            showsVerticalScrollIndicator={false}
+            keyboardShouldPersistTaps="handled"
+          >
             <View style={styles.header}>
               <View style={{ flex: 1, gap: 2 }}>
                 <Text style={typography.h2}>{title}</Text>
@@ -58,7 +74,7 @@ export function TelemetryModal({
               </Pressable>
             </View>
             {children}
-          </View>
+          </ScrollView>
           <CornerBrackets color={bracketColor} size={12} />
         </View>
       </View>

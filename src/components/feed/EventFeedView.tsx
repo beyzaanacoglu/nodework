@@ -29,6 +29,7 @@ import {
   CornerBrackets,
   CosmosBackdrop,
   GlassBlockCard,
+  LilacGlassToast,
   OrbitalAvatar,
   TelemetryBadge,
   TelemetryButton,
@@ -40,6 +41,7 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { useEventArenaStore } from '../../store/useEventArenaStore';
 import { useNetworkStore } from '../../store/useNetworkStore';
 import { useActiveTheme } from '../../hooks/useActiveTheme';
+import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { isSupabaseConfigured } from '../../services/supabase';
 import {
   publishFeedPost,
@@ -73,8 +75,10 @@ export function EventFeedView({
   const profile = useAuthStore((s) => s.profile);
   const isDemoMode = useAuthStore((s) => s.isDemoMode);
   const active = useActiveTheme();
+  const layout = useResponsiveLayout();
 
   const allNodes = useNetworkStore((s) => s.allNodes);
+  const boostWarmthForPeer = useNetworkStore((s) => s.boostWarmthForPeer);
   const demoFeedPostsByEventId = useEventArenaStore((s) => s.demoFeedPostsByEventId);
   const addDemoFeedPost = useEventArenaStore((s) => s.addDemoFeedPost);
   const toggleDemoFeedResonate = useEventArenaStore((s) => s.toggleDemoFeedResonate);
@@ -85,6 +89,10 @@ export function EventFeedView({
   const [draftBody, setDraftBody] = useState('');
   const [draftPhoto, setDraftPhoto] = useState<string | undefined>(undefined);
   const [publishing, setPublishing] = useState(false);
+  const [matchToast, setMatchToast] = useState<{
+    message: string;
+    connectionId: string;
+  } | null>(null);
 
   const effectiveArchived = useMemo(() => {
     if (isArchived) return true;
@@ -128,29 +136,41 @@ export function EventFeedView({
   const handleToggleResonate = (post: EventFeedPost) => {
     if (effectiveArchived || !event) return;
     Haptics.selectionAsync().catch(() => {});
+    const isResonatingNow = !post.resonatedByMe;
 
     if (isDemoMode) {
       toggleDemoFeedResonate(event.id, post.id);
-      return;
+    } else {
+      setLivePosts((prev) =>
+        prev.map((p) =>
+          p.id === post.id
+            ? {
+                ...p,
+                resonatedByMe: !p.resonatedByMe,
+                resonatesCount: p.resonatedByMe
+                  ? Math.max(0, p.resonatesCount - 1)
+                  : p.resonatesCount + 1,
+              }
+            : p
+        )
+      );
+      if (isSupabaseConfigured() && profile?.uid) {
+        toggleFeedResonate(post.id, profile.uid, post.resonatedByMe, post.resonatesCount).catch(
+          () => {}
+        );
+      }
     }
 
-    setLivePosts((prev) =>
-      prev.map((p) =>
-        p.id === post.id
-          ? {
-              ...p,
-              resonatedByMe: !p.resonatedByMe,
-              resonatesCount: p.resonatedByMe
-                ? Math.max(0, p.resonatesCount - 1)
-                : p.resonatesCount + 1,
-            }
-          : p
-      )
-    );
-    if (isSupabaseConfigured() && profile?.uid) {
-      toggleFeedResonate(post.id, profile.uid, post.resonatedByMe, post.resonatesCount).catch(
-        () => {}
-      );
+    // Organic Warmth % Milestone Unlock (>= 75% unlocks Direct Chat prompt)
+    if (isResonatingNow && post.authorUid !== profile?.uid) {
+      const { node, unlockedMilestone } = boostWarmthForPeer(post.authorUid, 8, event.name);
+      if (unlockedMilestone && node) {
+        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+        setMatchToast({
+          message: `High Frequency Match with ${post.authorName} • Direct Chat Unlocked`,
+          connectionId: node.connectionId,
+        });
+      }
     }
   };
 
@@ -215,7 +235,21 @@ export function EventFeedView({
   return (
     <CosmosBackdrop>
       <SafeAreaView style={styles.safe} edges={['top']}>
-        <ScrollView contentContainerStyle={styles.scroll} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            {
+              paddingHorizontal: layout.horizontalPadding,
+              paddingBottom: showBackButton
+                ? layout.screenScrollBottomPadding
+                : layout.tabScrollBottomPadding,
+              maxWidth: layout.contentMaxWidth,
+              width: '100%',
+              alignSelf: 'center',
+            },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
           {/* Header */}
           <View style={styles.header}>
             <View style={styles.headerLeft}>
@@ -520,6 +554,19 @@ export function EventFeedView({
             />
           </View>
         </TelemetryModal>
+
+        <LilacGlassToast
+          visible={Boolean(matchToast)}
+          message={matchToast?.message ?? ''}
+          actionLabel="OPEN CHAT"
+          onAction={() => {
+            if (matchToast?.connectionId) {
+              router.push(`/chat/${matchToast.connectionId}`);
+            }
+          }}
+          durationMs={5000}
+          onDismiss={() => setMatchToast(null)}
+        />
       </SafeAreaView>
     </CosmosBackdrop>
   );
@@ -527,7 +574,7 @@ export function EventFeedView({
 
 const styles = StyleSheet.create({
   safe: { flex: 1 },
-  scroll: { padding: spacing.lg, gap: spacing.md, paddingBottom: spacing.xxl },
+  scroll: { paddingTop: spacing.md, gap: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 },
   headerLeft: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, flex: 1 },
   backBtn: {
@@ -602,6 +649,7 @@ const styles = StyleSheet.create({
   photo: { width: '100%', height: 185 },
   actionRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing.xs,
     paddingTop: spacing.sm,

@@ -11,10 +11,14 @@ interface OrbitalAvatarProps {
 }
 
 function getInitials(name: string): string {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
+  const parts = name.normalize('NFC').trim().split(/\s+/).filter(Boolean);
   if (parts.length === 0) return 'NW';
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
+  if (parts.length === 1) {
+    return Array.from(parts[0]).slice(0, 2).join('').toLocaleUpperCase('tr-TR');
+  }
+  const first = Array.from(parts[0])[0] ?? '';
+  const last = Array.from(parts[parts.length - 1])[0] ?? '';
+  return `${first}${last}`.toLocaleUpperCase('tr-TR');
 }
 
 /**

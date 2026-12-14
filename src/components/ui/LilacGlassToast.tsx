@@ -7,6 +7,8 @@ import { colors, fonts, spacing } from '../../theme/theme';
 interface LilacGlassToastProps {
   visible: boolean;
   message: string;
+  actionLabel?: string;
+  onAction?: () => void;
   durationMs?: number;
   onDismiss: () => void;
 }
@@ -21,6 +23,8 @@ interface LilacGlassToastProps {
 export function LilacGlassToast({
   visible,
   message,
+  actionLabel,
+  onAction,
   durationMs = 5000,
   onDismiss,
 }: LilacGlassToastProps) {
@@ -92,6 +96,24 @@ export function LilacGlassToast({
           <Text style={styles.message} numberOfLines={2}>
             {message}
           </Text>
+
+          {/* Optional Direct Action Pill (e.g. OPEN CHAT) */}
+          {actionLabel && onAction ? (
+            <Pressable
+              onPress={() => {
+                if (timerRef.current) {
+                  clearTimeout(timerRef.current);
+                  timerRef.current = null;
+                }
+                onDismiss();
+                onAction();
+              }}
+              style={({ pressed }) => [styles.actionPill, pressed && { opacity: 0.72 }]}
+              accessibilityRole="button"
+            >
+              <Text style={styles.actionPillText}>{actionLabel}</Text>
+            </Pressable>
+          ) : null}
 
           {/* Right Close (×) Button */}
           <Pressable
@@ -175,6 +197,20 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     color: '#F5F3FF',
+  },
+  actionPill: {
+    paddingHorizontal: 9,
+    paddingVertical: 5,
+    borderRadius: 7,
+    borderWidth: 1,
+    borderColor: 'rgba(110, 231, 183, 0.5)',
+    backgroundColor: 'rgba(110, 231, 183, 0.16)',
+  },
+  actionPillText: {
+    fontFamily: fonts.mono,
+    fontSize: 10,
+    letterSpacing: 0.6,
+    color: '#6EE7B7',
   },
   closeBtn: {
     width: 28,
