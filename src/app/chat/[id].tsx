@@ -58,7 +58,16 @@ interface ChatMessage {
   text?: string;
   photoUri?: string;
   contactPayload?: ContactPayload;
+  createdAt: number;
   timestamp: string;
+}
+
+function formatMessageTime(createdAt: number): string {
+  return new Date(createdAt).toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: false,
+  });
 }
 
 export default function DirectChatScreen() {
@@ -84,10 +93,8 @@ export default function DirectChatScreen() {
           text: m.text,
           photoUri: m.photoUrl,
           contactPayload: m.contactPayload,
-          timestamp: new Date(m.createdAt).toLocaleTimeString([], {
-            hour: '2-digit',
-            minute: '2-digit',
-          }),
+          createdAt: m.createdAt,
+          timestamp: formatMessageTime(m.createdAt),
         }))
       );
     });
@@ -95,12 +102,18 @@ export default function DirectChatScreen() {
 
   const [messages, setMessages] = useState<ChatMessage[]>(() => {
     if (!node) return [];
+    const now = Date.now();
+    const firstMsgTime = now - 5 * 60 * 1000;
+    const payloadMsgTime = now - 4 * 60 * 1000;
+    const replyMsgTime = now - 2 * 60 * 1000;
+
     return [
       {
         id: 'm1',
         sender: 'peer',
         text: `Great meeting you at ${node.connection.meetingContext || 'the event'}! Sharing my verified contact payload below.`,
-        timestamp: '14:22',
+        createdAt: firstMsgTime,
+        timestamp: formatMessageTime(firstMsgTime),
       },
       {
         id: 'm2',
@@ -117,16 +130,23 @@ export default function DirectChatScreen() {
             node.connection.meetingContext ||
             'Verified Bilateral Handshake',
         },
-        timestamp: '14:22',
+        createdAt: payloadMsgTime,
+        timestamp: formatMessageTime(payloadMsgTime),
       },
       {
         id: 'm3',
         sender: 'me',
         text: 'Awesome connecting! I will send over our Nodework telemetry demo later today.',
-        timestamp: '14:25',
+        createdAt: replyMsgTime,
+        timestamp: formatMessageTime(replyMsgTime),
       },
     ];
   });
+
+  const sortedMessages = useMemo(
+    () => [...messages].sort((a, b) => a.createdAt - b.createdAt),
+    [messages]
+  );
 
   const [draft, setDraft] = useState('');
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
@@ -146,11 +166,16 @@ export default function DirectChatScreen() {
       await sendDirectMessage({ connectionId: node.connectionId, senderUid: profile.uid, text }).catch(() => {});
       return;
     }
-    const now = new Date();
-    const ts = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const createdAt = Date.now();
     setMessages((prev) => [
       ...prev,
-      { id: `msg_${Date.now()}`, sender: 'me', text, timestamp: ts },
+      {
+        id: `msg_${createdAt}`,
+        sender: 'me',
+        text,
+        createdAt,
+        timestamp: formatMessageTime(createdAt),
+      },
     ]);
   };
 
@@ -174,11 +199,16 @@ export default function DirectChatScreen() {
       }).catch(() => {});
       return;
     }
-    const now = new Date();
-    const ts = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const createdAt = Date.now();
     setMessages((prev) => [
       ...prev,
-      { id: `payload_${Date.now()}`, sender: 'me', contactPayload: payload, timestamp: ts },
+      {
+        id: `payload_${createdAt}`,
+        sender: 'me',
+        contactPayload: payload,
+        createdAt,
+        timestamp: formatMessageTime(createdAt),
+      },
     ]);
   };
 
@@ -198,11 +228,16 @@ export default function DirectChatScreen() {
       }).catch(() => {});
       return;
     }
-    const now = new Date();
-    const ts = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
+    const createdAt = Date.now();
     setMessages((prev) => [
       ...prev,
-      { id: `photo_${Date.now()}`, sender: 'me', photoUri: res.assets[0].uri, timestamp: ts },
+      {
+        id: `photo_${createdAt}`,
+        sender: 'me',
+        photoUri: res.assets[0].uri,
+        createdAt,
+        timestamp: formatMessageTime(createdAt),
+      },
     ]);
   };
 
@@ -242,7 +277,7 @@ export default function DirectChatScreen() {
             contentContainerStyle={styles.thread}
             showsVerticalScrollIndicator={false}
           >
-            {messages.map((msg) => {
+            {sortedMessages.map((msg) => {
               const isMe = msg.sender === 'me';
 
               if (msg.contactPayload) {
