@@ -15,6 +15,7 @@ create table if not exists public.profiles (
   phone text default '',
   linkedin_url text default '',
   active_event_id uuid,
+  network_pts integer not null default 0,
   created_at bigint not null default (extract(epoch from now()) * 1000)::bigint,
   updated_at bigint not null default (extract(epoch from now()) * 1000)::bigint
 );

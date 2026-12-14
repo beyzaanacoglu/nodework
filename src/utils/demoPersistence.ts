@@ -22,6 +22,7 @@ export interface PersistedDemoSnapshot {
   version: 1;
   savedAt: number;
   profile: UserProfile;
+  networkPts?: number;
   eventArena: {
     activeEventId: string | null;
     activeEvent: NodeworkEvent | null;

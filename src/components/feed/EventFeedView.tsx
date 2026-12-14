@@ -54,6 +54,10 @@ import {
   formatFeedPostTimestamp,
   isEventArchived,
 } from '../../utils/eventLifecycle';
+import {
+  NETWORK_POINTS_REWARDS,
+  ORGANIC_WARMTH_DELTAS,
+} from '../../utils/warmthAndPoints';
 
 export interface EventFeedViewProps {
   event: NodeworkEvent | null;
@@ -74,6 +78,7 @@ export function EventFeedView({
   const router = useRouter();
   const profile = useAuthStore((s) => s.profile);
   const isDemoMode = useAuthStore((s) => s.isDemoMode);
+  const awardNetworkPoints = useAuthStore((s) => s.awardNetworkPoints);
   const active = useActiveTheme();
   const layout = useResponsiveLayout();
 
@@ -161,14 +166,24 @@ export function EventFeedView({
       }
     }
 
-    // Organic Warmth % Milestone Unlock (>= 75% unlocks Direct Chat prompt)
+    // Organic Warmth % Growth (+5%) & Network Pts (+5 PTS) on Resonate
     if (isResonatingNow && post.authorUid !== profile?.uid) {
-      const { node, unlockedMilestone } = boostWarmthForPeer(post.authorUid, 8, event.name);
+      const reward = awardNetworkPoints(NETWORK_POINTS_REWARDS.feed_resonate);
+      const { node, unlockedMilestone } = boostWarmthForPeer(
+        post.authorUid,
+        ORGANIC_WARMTH_DELTAS.feed_resonate,
+        event.name
+      );
       if (unlockedMilestone && node) {
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         setMatchToast({
           message: `High Frequency Match with ${post.authorName} • Direct Chat Unlocked`,
           connectionId: node.connectionId,
+        });
+      } else {
+        setMatchToast({
+          message: reward.toastText,
+          connectionId: node?.connectionId ?? '',
         });
       }
     }
@@ -558,12 +573,12 @@ export function EventFeedView({
         <LilacGlassToast
           visible={Boolean(matchToast)}
           message={matchToast?.message ?? ''}
-          actionLabel="OPEN CHAT"
-          onAction={() => {
-            if (matchToast?.connectionId) {
-              router.push(`/chat/${matchToast.connectionId}`);
-            }
-          }}
+          actionLabel={matchToast?.connectionId ? 'OPEN CHAT' : undefined}
+          onAction={
+            matchToast?.connectionId
+              ? () => router.push(`/chat/${matchToast.connectionId}`)
+              : undefined
+          }
           durationMs={5000}
           onDismiss={() => setMatchToast(null)}
         />

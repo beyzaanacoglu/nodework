@@ -31,6 +31,11 @@ import {
   loadDemoSnapshot,
   saveDemoSnapshot,
 } from '../utils/demoPersistence';
+import { getStellarProgression } from '../constants/stellarTiers';
+import { formatNetworkPointsToast } from '../utils/warmthAndPoints';
+import { isSupabaseConfigured, supabase } from '../services/supabase';
+
+const DEFAULT_DEMO_NETWORK_PTS = 265;
 
 let demoSyncUnsubscribers: Array<() => void> = [];
 let demoSaveTimer: ReturnType<typeof setTimeout> | null = null;
@@ -60,6 +65,7 @@ function scheduleDemoSnapshotSave() {
       version: 1,
       savedAt: Date.now(),
       profile: authState.profile,
+      networkPts: authState.networkPts,
       eventArena: {
         activeEventId: arena.activeEventId,
         activeEvent: arena.activeEvent,
@@ -100,6 +106,7 @@ function startDemoPersistenceSync() {
 interface AuthState {
   firebaseUser: User | null;
   profile: UserProfile | null;
+  networkPts: number;
   isDemoMode: boolean;
   initialized: boolean;
   loading: boolean;
@@ -108,6 +115,12 @@ interface AuthState {
   initAuthListener: () => () => void;
   enterDemoMode: () => Promise<void>;
   resetDemoData: () => Promise<void>;
+  awardNetworkPoints: (delta: number) => {
+    previousPts: number;
+    newPts: number;
+    toastText: string;
+    tierUpgraded: boolean;
+  };
   signUp: (payload: SignUpPayload) => Promise<UserProfile>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -122,6 +135,7 @@ interface AuthState {
 export const useAuthStore = create<AuthState>((set, get) => ({
   firebaseUser: null,
   profile: null,
+  networkPts: DEFAULT_DEMO_NETWORK_PTS,
   isDemoMode: false,
   initialized: false,
   loading: false,
@@ -195,10 +209,19 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       loadingNearby: false,
     });
 
+    const mySavedLb = saved?.eventArena.leaderboard.find(
+      (e) => e.uid === (saved.profile?.uid ?? DEMO_USER.uid)
+    );
+    const hydratedNetworkPts = Math.max(
+      saved?.networkPts ?? DEFAULT_DEMO_NETWORK_PTS,
+      mySavedLb?.score ?? DEFAULT_DEMO_NETWORK_PTS
+    );
+
     set({
       isDemoMode: true,
       firebaseUser: null,
       profile: saved?.profile ?? DEMO_USER,
+      networkPts: hydratedNetworkPts,
       initialized: true,
       loading: false,
       error: null,
@@ -211,6 +234,71 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     stopDemoPersistenceSync();
     await clearDemoPersistence();
     await get().enterDemoMode();
+  },
+
+  awardNetworkPoints: (delta: number) => {
+    const safeDelta = Math.max(0, Math.round(delta));
+    const state = get();
+    const myUid = state.profile?.uid ?? state.firebaseUser?.id;
+    const arenaState = useEventArenaStore.getState();
+    const currentLbEntry = myUid
+      ? arenaState.leaderboard.find((e) => e.uid === myUid)
+      : undefined;
+
+    const previousPts = Math.max(state.networkPts, currentLbEntry?.score ?? 0);
+    const newPts = previousPts + safeDelta;
+    const prevTier = getStellarProgression(previousPts).current;
+    const nextTier = getStellarProgression(newPts).current;
+    const toastText = formatNetworkPointsToast(safeDelta, previousPts, newPts);
+
+    set({ networkPts: newPts });
+
+    // Sync user's live leaderboard score & tier immediately across Event Arena & Profile
+    if (myUid && safeDelta > 0) {
+      useEventArenaStore.setState((arena) => {
+        const updateList = (list: typeof arena.leaderboard) =>
+          list
+            .map((entry) =>
+              entry.uid === myUid
+                ? {
+                    ...entry,
+                    score: newPts,
+                    tier: nextTier.id,
+                    updatedAt: Date.now(),
+                  }
+                : entry
+            )
+            .sort((a, b) => b.score - a.score);
+
+        const nextCache = Object.fromEntries(
+          Object.entries(arena.roomCacheByEventId).map(([evId, room]) => [
+            evId,
+            {
+              ...room,
+              leaderboard: updateList(room.leaderboard),
+            },
+          ])
+        );
+
+        return {
+          leaderboard: updateList(arena.leaderboard),
+          roomCacheByEventId: nextCache,
+        };
+      });
+
+      if (!state.isDemoMode && isSupabaseConfigured() && supabase) {
+        void Promise.resolve(
+          supabase.from('profiles').update({ network_pts: newPts }).eq('uid', myUid)
+        ).catch(() => {});
+      }
+    }
+
+    return {
+      previousPts,
+      newPts,
+      toastText,
+      tierUpgraded: nextTier.tierNumber > prevTier.tierNumber,
+    };
   },
 
   signUp: async (payload) => {

@@ -65,6 +65,10 @@ import {
   parseScannedPayload,
 } from '../../utils/qrParser';
 import { decodeQrFromImageUri } from '../../utils/qrImageDecoder';
+import {
+  computeInitialWarmth,
+  NETWORK_POINTS_REWARDS,
+} from '../../utils/warmthAndPoints';
 
 type ConnectHubMode = 'pass' | 'scan';
 
@@ -102,6 +106,7 @@ export default function ConnectScreen() {
   const router = useRouter();
   const profile = useAuthStore((s) => s.profile);
   const isDemoMode = useAuthStore((s) => s.isDemoMode);
+  const awardNetworkPoints = useAuthStore((s) => s.awardNetworkPoints);
   const active = useActiveTheme();
   const layout = useResponsiveLayout();
   const { activeEvent, nearbyEvents, checkIn, joinByCode } = useEventArena();
@@ -240,6 +245,16 @@ export default function ConnectScreen() {
     const peerTitle = existing?.peer.title || 'Verified Nodework Attendee';
     const peerCompany = existing?.peer.company || eventTitle;
 
+    const initialWarmth =
+      existing?.warmthScore ??
+      computeInitialWarmth({
+        source: 'qr_scan',
+        peerKey: parsed.uid,
+        sameActiveEvent: Boolean(eventId && activeEvent?.id && eventId === activeEvent.id),
+        myRoleContext: `${profile?.title ?? ''} ${profile?.company ?? ''}`,
+        peerRoleContext: `${peerTitle} ${peerCompany}`,
+      });
+
     if (!isDemoMode && isSupabaseConfigured() && profile?.uid) {
       try {
         const connectionId = await createVerifiedQrConnection({
@@ -250,13 +265,15 @@ export default function ConnectScreen() {
           connectedVia: 'qr_scan',
           sourceLabel: 'QR SCAN',
         });
+        const reward = awardNetworkPoints(NETWORK_POINTS_REWARDS.nodework_peer_qr);
+        showToast(reward.toastText);
         setPeerModal({
           connectionId,
           displayName: peerName,
           title: peerTitle,
           company: peerCompany,
           eventTitle,
-          warmthScore: 88,
+          warmthScore: initialWarmth,
         });
         return;
       } catch (err) {
@@ -266,7 +283,7 @@ export default function ConnectScreen() {
     }
 
     const connectionId = existing?.connectionId ?? `qr_conn_${parsed.uid}_${now}`;
-    const warmthScore = Math.max(88, existing?.warmthScore ?? 88);
+    const warmthScore = initialWarmth;
 
     const newNode: FocusNode = {
       connectionId,
@@ -319,6 +336,8 @@ export default function ConnectScreen() {
     };
 
     upsertNode(newNode);
+    const reward = awardNetworkPoints(NETWORK_POINTS_REWARDS.nodework_peer_qr);
+    showToast(reward.toastText);
     setPeerModal({
       connectionId,
       displayName: peerName,
@@ -384,6 +403,8 @@ export default function ConnectScreen() {
           });
 
     useEventArenaStore.getState().enterDemoEvent(targetEvent);
+    const reward = awardNetworkPoints(NETWORK_POINTS_REWARDS.event_checkin);
+    showToast(reward.toastText);
     setEventModal({ event: targetEvent });
   };
 
@@ -470,9 +491,21 @@ export default function ConnectScreen() {
     // 2. Also persist as an External Node in the user's Private Vault / Connections list
     const peerUid = `ext_peer_${now}`;
     const connectionId = `ext_conn_${now}`;
+    const peerKey =
+      payload.kind === 'vcard'
+        ? payload.email || payload.phone || payload.fullName
+        : payload.handle || payload.url;
+    const initialWarmth = computeInitialWarmth({
+      source: 'external_qr',
+      peerKey,
+      sameActiveEvent: Boolean(activeEvent?.id),
+      myRoleContext: `${profile?.title ?? ''} ${profile?.company ?? ''}`,
+      peerRoleContext: `${title} ${company}`,
+    });
+
     upsertNode({
       connectionId,
-      warmthScore: 72,
+      warmthScore: initialWarmth,
       daysSinceLastInteraction: 0,
       isPinnedToFocus: false,
       peer: {
@@ -511,10 +544,9 @@ export default function ConnectScreen() {
     });
 
     setParsedPayloadModal(null);
+    const reward = awardNetworkPoints(NETWORK_POINTS_REWARDS.external_qr);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    showToast(`Saved ${fullName} to Private Vault.`, 'VIEW NODES', () =>
-      router.push('/(tabs)/contacts')
-    );
+    showToast(reward.toastText, 'VIEW NODES', () => router.push('/(tabs)/contacts'));
   };
 
   return (

@@ -147,9 +147,9 @@ export default function ContactDossierScreen() {
   const handleSaveNotes = async () => {
     setSavingNotes(true);
     try {
-      await detail.saveNotes(notesDraft);
+      const reward = await detail.saveNotes(notesDraft);
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      setToastMessage('Private Notes Saved to Vault');
+      setToastMessage(reward?.toastText ?? 'Private Notes Saved to Vault');
     } finally {
       setSavingNotes(false);
     }
@@ -175,7 +175,7 @@ export default function ContactDossierScreen() {
 
     setSavingTimeline(true);
     try {
-      await detail.addTimelineEntry({
+      const res = await detail.addTimelineEntry({
         isShared: newEventShared,
         type: selectedType,
         title: typeMeta.defaultTitle,
@@ -188,7 +188,7 @@ export default function ContactDossierScreen() {
       setEventModalOpen(false);
       setInteractionSummary('');
       Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-      setToastMessage('Interaction Logged to Timeline');
+      setToastMessage(res?.reward?.toastText ?? 'Interaction Logged to Timeline');
     } finally {
       setSavingTimeline(false);
     }

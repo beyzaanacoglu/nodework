@@ -24,6 +24,10 @@ import { useAuthStore } from '../store/useAuthStore';
 import { useNetworkStore } from '../store/useNetworkStore';
 import { isSupabaseConfigured } from '../services/supabase';
 import {
+  NETWORK_POINTS_REWARDS,
+  ORGANIC_WARMTH_DELTAS,
+} from '../utils/warmthAndPoints';
+import {
   AudioMemo,
   ConnectionPriority,
   FocusNode,
@@ -73,6 +77,7 @@ async function saveLocalDossierPatch(
 export function useConnectionDetail(connectionId: string | null) {
   const uid = useAuthStore((s) => s.firebaseUser?.id ?? s.profile?.uid ?? 'demo_user_01');
   const isDemoMode = useAuthStore((s) => s.isDemoMode);
+  const awardNetworkPoints = useAuthStore((s) => s.awardNetworkPoints);
   const allNodes = useNetworkStore((s) => s.allNodes);
   const upsertNode = useNetworkStore((s) => s.upsertNode);
 
@@ -204,6 +209,8 @@ export function useConnectionDetail(connectionId: string | null) {
 
       const nextNode: FocusNode = {
         ...node,
+        warmthScore: Math.min(100, node.warmthScore + ORGANIC_WARMTH_DELTAS.vault_note),
+        daysSinceLastInteraction: 0,
         privateData: nextPrivate,
       };
       const nextPatch: LocalDossierPatch = {
@@ -213,6 +220,7 @@ export function useConnectionDetail(connectionId: string | null) {
       };
 
       await persistLocalNodeMutation(nextNode, nextPatch);
+      const reward = awardNetworkPoints(NETWORK_POINTS_REWARDS.vault_note);
 
       if (!isLocalOnlyConnection && uid) {
         try {
@@ -221,6 +229,7 @@ export function useConnectionDetail(connectionId: string | null) {
           // Already persisted locally in AsyncStorage + store
         }
       }
+      return reward;
     },
     [
       connectionId,
@@ -228,6 +237,7 @@ export function useConnectionDetail(connectionId: string | null) {
       effectivePrivateData,
       localPatch,
       persistLocalNodeMutation,
+      awardNetworkPoints,
       isLocalOnlyConnection,
       uid,
     ]
@@ -383,7 +393,7 @@ export function useConnectionDetail(connectionId: string | null) {
         const nextNode: FocusNode = {
           ...node,
           daysSinceLastInteraction: 0,
-          warmthScore: Math.min(100, node.warmthScore + 4),
+          warmthScore: Math.min(100, node.warmthScore + ORGANIC_WARMTH_DELTAS.dossier_interaction),
           connection: {
             ...node.connection,
             lastInteractionAt: now,
@@ -415,6 +425,7 @@ export function useConnectionDetail(connectionId: string | null) {
         const nextNode: FocusNode = {
           ...node,
           daysSinceLastInteraction: 0,
+          warmthScore: Math.min(100, node.warmthScore + ORGANIC_WARMTH_DELTAS.dossier_interaction),
           privateData: nextPrivate,
         };
         await persistLocalNodeMutation(nextNode, {
@@ -423,6 +434,8 @@ export function useConnectionDetail(connectionId: string | null) {
           isPinnedToFocus: localPatch?.isPinnedToFocus,
         });
       }
+
+      const reward = awardNetworkPoints(NETWORK_POINTS_REWARDS.dossier_interaction);
 
       if (!isLocalOnlyConnection && uid) {
         try {
@@ -436,15 +449,16 @@ export function useConnectionDetail(connectionId: string | null) {
             createdBy: uid,
           };
           if (params.isShared) {
-            return await addSharedTimelineEvent(connectionId, base);
+            await addSharedTimelineEvent(connectionId, base);
+          } else {
+            await addPrivateTimelineEvent(uid, connectionId, base);
           }
-          return await addPrivateTimelineEvent(uid, connectionId, base);
         } catch {
           // Already persisted locally in AsyncStorage + store
         }
       }
 
-      return newEvent;
+      return { event: newEvent, reward };
     },
     [
       connectionId,
@@ -453,6 +467,7 @@ export function useConnectionDetail(connectionId: string | null) {
       localPatch,
       effectivePrivateData,
       persistLocalNodeMutation,
+      awardNetworkPoints,
       isLocalOnlyConnection,
     ]
   );

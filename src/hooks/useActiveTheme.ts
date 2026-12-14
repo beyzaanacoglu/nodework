@@ -42,14 +42,15 @@ const NEUTRAL_PLANET_PALETTE: StellarSpherePalette = {
 export function useActiveTheme(overrideScore?: number): ResolvedVisualTheme {
   const useAdaptiveTierTheme = useThemeStore((s) => s.useAdaptiveTierTheme);
   const profileUid = useAuthStore((s) => s.profile?.uid ?? null);
+  const networkPts = useAuthStore((s) => s.networkPts);
   const leaderboard = useEventArenaStore((s) => s.leaderboard);
 
   const score = useMemo(() => {
     if (overrideScore !== undefined) return overrideScore;
     if (!profileUid) return 0;
     const entry = leaderboard.find((e) => e.uid === profileUid);
-    return entry?.score ?? 0;
-  }, [overrideScore, profileUid, leaderboard]);
+    return Math.max(networkPts, entry?.score ?? 0);
+  }, [overrideScore, profileUid, networkPts, leaderboard]);
 
   return useMemo(() => {
     const prog = getStellarProgression(score);

@@ -42,6 +42,7 @@ import { formatEventDate } from '../../utils/eventLifecycle';
 export default function ProfileScreen() {
   const router = useRouter();
   const profile = useAuthStore((s) => s.profile);
+  const networkPts = useAuthStore((s) => s.networkPts);
   const isDemoMode = useAuthStore((s) => s.isDemoMode);
   const updateProfile = useAuthStore((s) => s.updateProfile);
   const uploadAvatar = useAuthStore((s) => s.uploadAvatar);
@@ -201,6 +202,8 @@ export default function ProfileScreen() {
     await uploadAvatar(res.assets[0].uri);
   };
 
+  const liveNetworkPts = Math.max(networkPts, myLeaderboardEntry?.score ?? 0);
+
   return (
     <CosmosBackdrop>
       <SafeAreaView style={styles.safe} edges={['top']}>
@@ -263,7 +266,7 @@ export default function ProfileScreen() {
 
           {/* Hero 3D Glass-Block Stellar Tier Card */}
           <TierProgressionCard
-            score={myLeaderboardEntry?.score ?? 0}
+            score={liveNetworkPts}
             rank={myLeaderboardEntry?.rank}
             gpsSessionVerified={Boolean(myCheckIn?.gpsVerified)}
             onPressBreakdown={() => setBreakdownOpen(true)}
@@ -472,7 +475,7 @@ export default function ProfileScreen() {
 
         <ScoreBreakdownSheet
           visible={breakdownOpen}
-          currentScore={myLeaderboardEntry?.score ?? 0}
+          currentScore={liveNetworkPts}
           onClose={() => setBreakdownOpen(false)}
         />
 

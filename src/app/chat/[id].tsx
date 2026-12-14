@@ -44,6 +44,7 @@ import { isSupabaseConfigured } from '../../services/supabase';
 import { sendDirectMessage, subscribeToDirectMessages } from '../../services/chatService';
 import { loadDemoChatMessages, saveDemoChatMessages } from '../../utils/demoPersistence';
 import { formatProvenanceBadge } from '../../utils/qrParser';
+import { ORGANIC_WARMTH_DELTAS } from '../../utils/warmthAndPoints';
 
 interface ContactPayload {
   fullName: string;
@@ -79,6 +80,7 @@ export default function DirectChatScreen() {
   const profile = useAuthStore((s) => s.profile);
   const isDemoMode = useAuthStore((s) => s.isDemoMode);
   const allNodes = useNetworkStore((s) => s.allNodes);
+  const boostWarmthForPeer = useNetworkStore((s) => s.boostWarmthForPeer);
   const active = useActiveTheme();
   const layout = useResponsiveLayout();
 
@@ -171,6 +173,9 @@ export default function DirectChatScreen() {
       }
       return next;
     });
+    if (node?.peer.uid) {
+      boostWarmthForPeer(node.peer.uid, ORGANIC_WARMTH_DELTAS.direct_chat);
+    }
   };
 
   const sortedMessages = useMemo(
@@ -194,6 +199,7 @@ export default function DirectChatScreen() {
     setDraft('');
     if (!isDemoMode && isSupabaseConfigured() && node && profile?.uid) {
       await sendDirectMessage({ connectionId: node.connectionId, senderUid: profile.uid, text }).catch(() => {});
+      boostWarmthForPeer(node.peer.uid, ORGANIC_WARMTH_DELTAS.direct_chat);
       return;
     }
     const createdAt = Date.now();
