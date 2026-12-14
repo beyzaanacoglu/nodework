@@ -31,6 +31,7 @@ import {
   loadDemoSnapshot,
   saveDemoSnapshot,
 } from '../utils/demoPersistence';
+import { clearExchangeIdGuards } from '../utils/exchangeId';
 import { getStellarProgression } from '../constants/stellarTiers';
 import { formatNetworkPointsToast } from '../utils/warmthAndPoints';
 import { isSupabaseConfigured, supabase } from '../services/supabase';
@@ -233,6 +234,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   resetDemoData: async () => {
     stopDemoPersistenceSync();
     await clearDemoPersistence();
+    await clearExchangeIdGuards();
     await get().enterDemoMode();
   },
 

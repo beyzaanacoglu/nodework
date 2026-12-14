@@ -5,12 +5,14 @@ export const NETWORK_POINTS_REWARDS = {
   nodework_peer_qr: 25,
   external_qr: 15,
   event_checkin: 20,
+  exchange_id: 20,
   dossier_interaction: 10,
   vault_note: 10,
   feed_resonate: 5,
 } as const;
 
 export const ORGANIC_WARMTH_DELTAS = {
+  exchange_id: 8,
   dossier_interaction: 6,
   vault_note: 5,
   direct_chat: 5,
