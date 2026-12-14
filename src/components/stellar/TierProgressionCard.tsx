@@ -3,11 +3,12 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Info, ShieldCheck, Thermometer } from 'lucide-react-native';
 import { colors, fonts, radii, spacing, typography } from '../../theme/theme';
-import { getStellarProgression } from '../../constants/stellarTiers';
+import { getStellarProgression, getStellarTierById } from '../../constants/stellarTiers';
 import { useActiveTheme } from '../../hooks/useActiveTheme';
+import { useThemeStore } from '../../store/useThemeStore';
+import { useAuthStore } from '../../store/useAuthStore';
 import { GlassBlockCard } from '../ui/GlassBlockCard';
-import { StellarPlanetOrb } from './StellarPlanetOrb';
-import { CelestialTierIcon } from './CelestialTierIcon';
+import { CelestialStarVisual } from '../CelestialStarVisual';
 
 interface TierProgressionCardProps {
   score: number;
@@ -29,8 +30,12 @@ export function TierProgressionCard({
   onPressBreakdown,
 }: TierProgressionCardProps) {
   const prog = getStellarProgression(score);
+  const isDemoMode = useAuthStore((s) => s.isDemoMode);
+  const demoPreviewTierId = useThemeStore((s) => s.demoPreviewTierId);
   const active = useActiveTheme(score);
-  const { current, next, progress, activeAxisDots } = prog;
+  const current =
+    isDemoMode && demoPreviewTierId ? getStellarTierById(demoPreviewTierId) : prog.current;
+  const { next, progress } = prog;
 
   const pct = Math.max(4, Math.round(progress * 100));
 
@@ -41,7 +46,7 @@ export function TierProgressionCard({
         <View style={styles.topRow}>
           <View style={styles.tagRow}>
             <View style={[styles.rolePill, { borderColor: active.badgeBorder }]}>
-              <CelestialTierIcon tier={current.tierNumber} size={16} />
+              <CelestialStarVisual tier={current.tierNumber} size={16} />
               <Text style={[styles.rolePillText, { color: active.badgeText }]}>
                 TIER 0{current.tierNumber} • {current.roleTag}
               </Text>
@@ -58,14 +63,9 @@ export function TierProgressionCard({
           ) : null}
         </View>
 
-        {/* Center Hero: 3D Satin Planet + Stellar Telemetry */}
+        {/* Center Hero: Astronomical Star Visual + Stellar Telemetry */}
         <View style={styles.heroRow}>
-          <StellarPlanetOrb
-            tierId={current.id}
-            size={106}
-            axisDots={activeAxisDots}
-            paletteOverride={active.planetPalette}
-          />
+          <CelestialStarVisual tier={current.tierNumber} size={96} />
 
           <View style={styles.metaCol}>
             <Text

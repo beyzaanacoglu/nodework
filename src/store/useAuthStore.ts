@@ -26,6 +26,7 @@ import {
 } from '../data/demoData';
 import { useNetworkStore } from './useNetworkStore';
 import { useEventArenaStore } from './useEventArenaStore';
+import { useThemeStore } from './useThemeStore';
 import {
   clearDemoPersistence,
   loadDemoSnapshot,
@@ -307,7 +308,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ loading: true, error: null });
     try {
       const profile = await authSignUp(payload);
-      set({ profile, loading: false });
+      useThemeStore.getState().setDemoPreviewTier(null);
+      set({ profile, isDemoMode: false, loading: false });
       return profile;
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Sign up failed.';
@@ -320,7 +322,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ loading: true, error: null });
     try {
       const profile = await authSignIn(email, password);
-      set({ profile, loading: false });
+      useThemeStore.getState().setDemoPreviewTier(null);
+      set({ profile, isDemoMode: false, loading: false });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Sign in failed.';
       set({ loading: false, error: message });
@@ -329,6 +332,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   signOut: async () => {
+    useThemeStore.getState().setDemoPreviewTier(null);
     if (get().isDemoMode) {
       stopDemoPersistenceSync();
       useNetworkStore.getState().reset();

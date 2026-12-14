@@ -2,7 +2,12 @@ import { useMemo } from 'react';
 import { useThemeStore } from '../store/useThemeStore';
 import { useEventArenaStore } from '../store/useEventArenaStore';
 import { useAuthStore } from '../store/useAuthStore';
-import { getStellarProgression, StellarSpherePalette, StellarTierConfig } from '../constants/stellarTiers';
+import {
+  getStellarProgression,
+  getStellarTierById,
+  StellarSpherePalette,
+  StellarTierConfig,
+} from '../constants/stellarTiers';
 
 export interface ResolvedVisualTheme {
   useAdaptiveTierTheme: boolean;
@@ -41,6 +46,8 @@ const NEUTRAL_PLANET_PALETTE: StellarSpherePalette = {
  */
 export function useActiveTheme(overrideScore?: number): ResolvedVisualTheme {
   const useAdaptiveTierTheme = useThemeStore((s) => s.useAdaptiveTierTheme);
+  const demoPreviewTierId = useThemeStore((s) => s.demoPreviewTierId);
+  const isDemoMode = useAuthStore((s) => s.isDemoMode);
   const profileUid = useAuthStore((s) => s.profile?.uid ?? null);
   const networkPts = useAuthStore((s) => s.networkPts);
   const leaderboard = useEventArenaStore((s) => s.leaderboard);
@@ -54,7 +61,8 @@ export function useActiveTheme(overrideScore?: number): ResolvedVisualTheme {
 
   return useMemo(() => {
     const prog = getStellarProgression(score);
-    const tier = prog.current;
+    const tier =
+      isDemoMode && demoPreviewTierId ? getStellarTierById(demoPreviewTierId) : prog.current;
     const steelSlate = '#5C82A6';
 
     if (!useAdaptiveTierTheme) {
@@ -94,5 +102,5 @@ export function useActiveTheme(overrideScore?: number): ResolvedVisualTheme {
       steelSlate,
       planetPalette: tier.palette,
     };
-  }, [useAdaptiveTierTheme, score]);
+  }, [useAdaptiveTierTheme, isDemoMode, demoPreviewTierId, score]);
 }

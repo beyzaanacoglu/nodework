@@ -54,6 +54,8 @@ export default function ProfileScreen() {
 
   const useAdaptiveTierTheme = useThemeStore((s) => s.useAdaptiveTierTheme);
   const toggleAdaptiveTierTheme = useThemeStore((s) => s.toggleAdaptiveTierTheme);
+  const demoPreviewTierId = useThemeStore((s) => s.demoPreviewTierId);
+  const setDemoPreviewTier = useThemeStore((s) => s.setDemoPreviewTier);
   const active = useActiveTheme();
   const layout = useResponsiveLayout();
 
@@ -268,6 +270,26 @@ export default function ProfileScreen() {
                 </Text>
               </Pressable>
             </View>
+            {isDemoMode && demoPreviewTierId ? (
+              <View style={styles.previewResetBar}>
+                <Text style={[typography.telemetryLabel, { color: active.primaryAccent, flex: 1 }]}>
+                  DEMO PREVIEW: {active.tier.name.toUpperCase()}
+                </Text>
+                <Pressable
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    setDemoPreviewTier(null);
+                    setSaveToastMessage(`Restored live tier (${liveNetworkPts} PTS)`);
+                  }}
+                  style={styles.resetLivePill}
+                >
+                  <RotateCcw size={11} color={colors.textPrimary} />
+                  <Text style={styles.resetLivePillText}>
+                    RESET TO LIVE PTS ({liveNetworkPts} PTS)
+                  </Text>
+                </Pressable>
+              </View>
+            ) : null}
           </GlassBlockCard>
 
           {/* Hero 3D Glass-Block Stellar Tier Card */}
@@ -482,6 +504,25 @@ export default function ProfileScreen() {
         <ScoreBreakdownSheet
           visible={breakdownOpen}
           currentScore={liveNetworkPts}
+          previewTierId={isDemoMode ? demoPreviewTierId : null}
+          onSelectPreviewTier={
+            isDemoMode
+              ? (tier) => {
+                  setDemoPreviewTier(tier.id);
+                  setBreakdownOpen(false);
+                  setSaveToastMessage(`DEMO PREVIEW: ADAPTIVE GLOW → ${tier.name.toUpperCase()}`);
+                }
+              : undefined
+          }
+          onResetPreviewTier={
+            isDemoMode
+              ? () => {
+                  setDemoPreviewTier(null);
+                  setBreakdownOpen(false);
+                  setSaveToastMessage(`Restored live tier (${liveNetworkPts} PTS)`);
+                }
+              : undefined
+          }
           onClose={() => setBreakdownOpen(false)}
         />
 
@@ -519,6 +560,35 @@ const styles = StyleSheet.create({
     fontFamily: fonts.mono,
     fontSize: 10,
     letterSpacing: 0.8,
+  },
+  previewResetBar: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+    paddingHorizontal: spacing.md,
+    paddingBottom: spacing.sm,
+    paddingTop: spacing.xs,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderPearlescent,
+  },
+  resetLivePill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+    paddingHorizontal: 8,
+    paddingVertical: 5,
+    borderRadius: radii.xs,
+    borderWidth: 1,
+    borderColor: colors.borderPearlescent,
+    backgroundColor: 'rgba(11, 16, 27, 0.72)',
+  },
+  resetLivePillText: {
+    fontFamily: fonts.mono,
+    fontSize: 9,
+    letterSpacing: 0.7,
+    color: colors.textPrimary,
   },
   avatarRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.md },
   shareStatusRow: {

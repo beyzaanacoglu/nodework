@@ -14,7 +14,7 @@ import * as Haptics from 'expo-haptics';
 import { Crown, Flame, Sparkles, TrendingUp, Users, Zap } from 'lucide-react-native';
 import { colors, fonts, radii, spacing, typography } from '../../theme/theme';
 import { GlassBlockCard, OrbitalAvatar, TelemetryBadge, TelemetryButton } from '../ui';
-import { CelestialTierIcon } from '../stellar/CelestialTierIcon';
+import { CelestialStarVisual } from '../CelestialStarVisual';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useNetworkStore } from '../../store/useNetworkStore';
 import { useEventArenaStore } from '../../store/useEventArenaStore';
@@ -208,7 +208,7 @@ function CelestialEvolutionBadge({ tier, size = 44, shockwaveKey = 0 }: Celestia
       ) : null}
 
       <Animated.View style={{ transform: [{ scale: badgeScale }] }}>
-        <CelestialTierIcon tier={tier.tierNumber} size={size} />
+        <CelestialStarVisual tier={tier.tierNumber} size={size} />
       </Animated.View>
     </View>
   );
@@ -287,7 +287,7 @@ function AnimatedLeaderboardRow({
           ) : null}
         </View>
 
-        <CelestialEvolutionBadge tier={row.tier} size={38} />
+        <CelestialEvolutionBadge tier={row.tier} size={32} />
 
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <View style={styles.inlineRow}>
@@ -492,7 +492,7 @@ export function TelemetryLeaderboardView() {
                       ringWidth={1.8}
                     />
                     <View style={styles.podiumTierPin}>
-                      <CelestialTierIcon tier={podiumSecond.tier.tierNumber} size={22} />
+                      <CelestialStarVisual tier={podiumSecond.tier.tierNumber} size={22} />
                     </View>
                   </View>
                   <Text style={styles.podiumName} numberOfLines={1}>
@@ -552,7 +552,7 @@ export function TelemetryLeaderboardView() {
                     ringWidth={2.2}
                   />
                   <View style={styles.podiumTierPinHero}>
-                    <CelestialTierIcon tier={podiumFirst.tier.tierNumber} size={26} />
+                    <CelestialStarVisual tier={podiumFirst.tier.tierNumber} size={26} />
                   </View>
                 </View>
                 <Text style={styles.podiumName} numberOfLines={1}>
@@ -586,7 +586,7 @@ export function TelemetryLeaderboardView() {
                       ringWidth={1.8}
                     />
                     <View style={styles.podiumTierPin}>
-                      <CelestialTierIcon tier={podiumThird.tier.tierNumber} size={22} />
+                      <CelestialStarVisual tier={podiumThird.tier.tierNumber} size={22} />
                     </View>
                   </View>
                   <Text style={styles.podiumName} numberOfLines={1}>

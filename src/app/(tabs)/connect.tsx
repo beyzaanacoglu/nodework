@@ -47,7 +47,7 @@ import {
   TelemetryInput,
   TelemetryModal,
 } from '../../components/ui';
-import { StellarPlanetOrb } from '../../components/stellar';
+import { CelestialStarVisual } from '../../components/CelestialStarVisual';
 import { WebCameraQrScanner } from '../../components/connect/WebCameraQrScanner';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useEventArena } from '../../hooks/useEventArena';
@@ -674,7 +674,7 @@ export default function ConnectScreen() {
                           'Verified Bilateral Node'}
                       </Text>
                     </View>
-                    <StellarPlanetOrb tierId={active.tier.id} size={40} />
+                    <CelestialStarVisual tier={active.tier.id} size={40} />
                   </View>
 
                   {/* Scannable Luminous Node QR Frame */}
