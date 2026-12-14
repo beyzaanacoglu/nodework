@@ -26,6 +26,76 @@ import {
 } from '../data/demoData';
 import { useNetworkStore } from './useNetworkStore';
 import { useEventArenaStore } from './useEventArenaStore';
+import {
+  clearDemoPersistence,
+  loadDemoSnapshot,
+  saveDemoSnapshot,
+} from '../utils/demoPersistence';
+
+let demoSyncUnsubscribers: Array<() => void> = [];
+let demoSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+function stopDemoPersistenceSync() {
+  if (demoSaveTimer) {
+    clearTimeout(demoSaveTimer);
+    demoSaveTimer = null;
+  }
+  for (const unsub of demoSyncUnsubscribers) {
+    unsub();
+  }
+  demoSyncUnsubscribers = [];
+}
+
+function scheduleDemoSnapshotSave() {
+  if (demoSaveTimer) clearTimeout(demoSaveTimer);
+  demoSaveTimer = setTimeout(() => {
+    demoSaveTimer = null;
+    const authState = useAuthStore.getState();
+    if (!authState.isDemoMode || !authState.profile) return;
+
+    const arena = useEventArenaStore.getState();
+    const network = useNetworkStore.getState();
+
+    saveDemoSnapshot({
+      version: 1,
+      savedAt: Date.now(),
+      profile: authState.profile,
+      eventArena: {
+        activeEventId: arena.activeEventId,
+        activeEvent: arena.activeEvent,
+        leaderboard: arena.leaderboard,
+        checkIns: arena.checkIns,
+        verifiedCards: arena.verifiedCards,
+        roomCacheByEventId: arena.roomCacheByEventId,
+        demoFeedPostsByEventId: arena.demoFeedPostsByEventId,
+        pastEvents: arena.pastEvents,
+        nearbyEvents: arena.nearbyEvents,
+        scannedContacts: arena.scannedContacts,
+      },
+      network: {
+        allNodes: network.allNodes,
+        focusNodes: network.focusNodes,
+        reminders: network.reminders,
+        smartNudges: network.smartNudges,
+      },
+    }).catch(() => {});
+  }, 30);
+}
+
+function startDemoPersistenceSync() {
+  stopDemoPersistenceSync();
+  demoSyncUnsubscribers = [
+    useAuthStore.subscribe(() => {
+      if (useAuthStore.getState().isDemoMode) scheduleDemoSnapshotSave();
+    }),
+    useEventArenaStore.subscribe(() => {
+      if (useAuthStore.getState().isDemoMode) scheduleDemoSnapshotSave();
+    }),
+    useNetworkStore.subscribe(() => {
+      if (useAuthStore.getState().isDemoMode) scheduleDemoSnapshotSave();
+    }),
+  ];
+}
 
 interface AuthState {
   firebaseUser: User | null;
@@ -36,7 +106,8 @@ interface AuthState {
   error: string | null;
 
   initAuthListener: () => () => void;
-  enterDemoMode: () => void;
+  enterDemoMode: () => Promise<void>;
+  resetDemoData: () => Promise<void>;
   signUp: (payload: SignUpPayload) => Promise<UserProfile>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
@@ -77,44 +148,69 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     });
   },
 
-  enterDemoMode: () => {
+  enterDemoMode: async () => {
+    stopDemoPersistenceSync();
+    const saved = await loadDemoSnapshot();
+
+    const defaultSmartNudges = [
+      {
+        connectionId: 'demo_conn_7',
+        peerName: 'Kaan Öztürk',
+        peerLinkedinUrl: 'https://linkedin.com/in/peer_07',
+        type: 'linkedin_nudge' as const,
+        title: "Check Kaan Öztürk's LinkedIn",
+        body: '35 days since last sync — check for career updates and congratulate!',
+      },
+    ];
+
+    useNetworkStore.setState({
+      allNodes: saved?.network.allNodes ?? DEMO_FOCUS_NODES,
+      focusNodes: saved?.network.focusNodes ?? DEMO_FOCUS_NODES.slice(0, 8),
+      reminders: saved?.network.reminders ?? DEMO_REMINDERS,
+      smartNudges: saved?.network.smartNudges ?? defaultSmartNudges,
+      loading: false,
+    });
+
+    useEventArenaStore.setState({
+      activeEventId: saved ? saved.eventArena.activeEventId : DEMO_EVENT.id,
+      activeEvent: saved ? saved.eventArena.activeEvent : DEMO_EVENT,
+      leaderboard: saved ? saved.eventArena.leaderboard : DEMO_LEADERBOARD,
+      checkIns: saved ? saved.eventArena.checkIns : DEMO_CHECKINS,
+      verifiedCards: saved ? saved.eventArena.verifiedCards : DEMO_VERIFIED_CARDS,
+      roomCacheByEventId: saved?.eventArena.roomCacheByEventId ?? {},
+      demoFeedPostsByEventId: {
+        ...DEMO_EVENT_FEED_POSTS,
+        ...(saved?.eventArena.demoFeedPostsByEventId ?? {}),
+      },
+      pastEvents:
+        saved?.eventArena.pastEvents && saved.eventArena.pastEvents.length > 0
+          ? saved.eventArena.pastEvents
+          : DEMO_PAST_EVENTS,
+      loadingPastEvents: false,
+      nearbyEvents:
+        saved?.eventArena.nearbyEvents && saved.eventArena.nearbyEvents.length > 0
+          ? saved.eventArena.nearbyEvents
+          : DEMO_NEARBY_EVENTS,
+      scannedContacts: saved?.eventArena.scannedContacts ?? DEMO_SCANNED_CONTACTS,
+      loadingNearby: false,
+    });
+
     set({
       isDemoMode: true,
       firebaseUser: null,
-      profile: DEMO_USER,
+      profile: saved?.profile ?? DEMO_USER,
       initialized: true,
       loading: false,
       error: null,
     });
-    useNetworkStore.setState({
-      allNodes: DEMO_FOCUS_NODES,
-      focusNodes: DEMO_FOCUS_NODES.slice(0, 8),
-      reminders: DEMO_REMINDERS,
-      smartNudges: [
-        {
-          connectionId: 'demo_conn_7',
-          peerName: 'Kaan Öztürk',
-          peerLinkedinUrl: 'https://linkedin.com/in/peer_07',
-          type: 'linkedin_nudge',
-          title: "Check Kaan Öztürk's LinkedIn",
-          body: '35 days since last sync — check for career updates and congratulate!',
-        },
-      ],
-      loading: false,
-    });
-    useEventArenaStore.setState({
-      activeEventId: DEMO_EVENT.id,
-      activeEvent: DEMO_EVENT,
-      leaderboard: DEMO_LEADERBOARD,
-      checkIns: DEMO_CHECKINS,
-      verifiedCards: DEMO_VERIFIED_CARDS,
-      demoFeedPostsByEventId: DEMO_EVENT_FEED_POSTS,
-      pastEvents: DEMO_PAST_EVENTS,
-      loadingPastEvents: false,
-      nearbyEvents: DEMO_NEARBY_EVENTS,
-      scannedContacts: DEMO_SCANNED_CONTACTS,
-      loadingNearby: false,
-    });
+
+    startDemoPersistenceSync();
+  },
+
+  resetDemoData: async () => {
+    stopDemoPersistenceSync();
+    await clearDemoPersistence();
+    await get().enterDemoMode();
   },
 
   signUp: async (payload) => {
@@ -144,6 +240,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
 
   signOut: async () => {
     if (get().isDemoMode) {
+      stopDemoPersistenceSync();
       useNetworkStore.getState().reset();
       useEventArenaStore.getState().reset();
       set({ isDemoMode: false, firebaseUser: null, profile: null, loading: false });

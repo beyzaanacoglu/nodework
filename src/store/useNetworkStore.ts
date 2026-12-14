@@ -29,6 +29,12 @@ interface NetworkState {
   startSubscriptions: (uid: string) => () => void;
   setSearchQuery: (query: string) => void;
   getFilteredNodes: () => FocusNode[];
+  upsertNode: (node: FocusNode) => void;
+  boostWarmthForPeer: (
+    peerUid: string,
+    delta: number,
+    eventTitle?: string
+  ) => { node: FocusNode | null; unlockedMilestone: boolean };
   reset: () => void;
 }
 
@@ -91,6 +97,53 @@ export const useNetworkStore = create<NetworkState>((set, get) => ({
 
       return haystack.includes(q);
     });
+  },
+
+  upsertNode: (node) =>
+    set((state) => {
+      const idx = state.allNodes.findIndex(
+        (n) => n.connectionId === node.connectionId || n.peer.uid === node.peer.uid
+      );
+      const nextAll =
+        idx >= 0
+          ? state.allNodes.map((n, i) => (i === idx ? node : n))
+          : [node, ...state.allNodes];
+      return {
+        allNodes: nextAll,
+        focusNodes: selectFocusNetworkNodes(nextAll, 12),
+      };
+    }),
+
+  boostWarmthForPeer: (peerUid, delta, eventTitle) => {
+    const state = get();
+    const target = state.allNodes.find((n) => n.peer.uid === peerUid);
+    if (!target) return { node: null, unlockedMilestone: false };
+
+    const nextWarmth = Math.min(100, target.warmthScore + delta);
+    const updatedNode: FocusNode = {
+      ...target,
+      warmthScore: nextWarmth,
+      daysSinceLastInteraction: 0,
+      connection: {
+        ...target.connection,
+        lastInteractionAt: Date.now(),
+        metAtEventTitle: target.connection.metAtEventTitle ?? eventTitle,
+        connectedVia: target.connection.connectedVia ?? 'resonance_match',
+      },
+    };
+
+    const nextAll = state.allNodes.map((n) =>
+      n.connectionId === target.connectionId ? updatedNode : n
+    );
+    set({
+      allNodes: nextAll,
+      focusNodes: selectFocusNetworkNodes(nextAll, 12),
+    });
+
+    return {
+      node: updatedNode,
+      unlockedMilestone: nextWarmth >= 75,
+    };
   },
 
   reset: () =>
