@@ -11,7 +11,7 @@ import {
 } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import * as Haptics from 'expo-haptics';
-import { Crown, Flame, Sparkles, TrendingUp, Users, Zap } from 'lucide-react-native';
+import { Crown, Zap } from 'lucide-react-native';
 import { colors, fonts, radii, spacing, typography } from '../../theme/theme';
 import { GlassBlockCard, OrbitalAvatar, TelemetryBadge, TelemetryButton } from '../ui';
 import { CelestialStarVisual } from '../CelestialStarVisual';
@@ -27,6 +27,16 @@ import {
   OrbitTierConfig,
 } from '../../utils/orbitLeaderboard';
 
+const LILAC_BORDER = 'rgba(192, 132, 252, 0.58)';
+const LILAC_BRIGHT = '#D8B4FE';
+
+function getRankColor(rank: number): string {
+  if (rank === 1) return '#D8B4FE';
+  if (rank === 2) return 'rgba(192, 132, 252, 0.85)';
+  if (rank === 3) return 'rgba(192, 132, 252, 0.58)';
+  return 'rgba(168, 85, 247, 0.36)';
+}
+
 // ============================================================================
 // Rolling Odometer Telemetry Counter
 // ============================================================================
@@ -38,7 +48,7 @@ interface OdometerNumberProps {
   style?: StyleProp<TextStyle>;
 }
 
-function OdometerNumber({ value, suffix = '', durationMs = 620, style }: OdometerNumberProps) {
+function OdometerNumber({ value, suffix = '', durationMs = 540, style }: OdometerNumberProps) {
   const [display, setDisplay] = useState(0);
   const currentRef = useRef(0);
 
@@ -78,7 +88,7 @@ function OdometerNumber({ value, suffix = '', durationMs = 620, style }: Odomete
 }
 
 // ============================================================================
-// 5-Tier Celestial Badge with Orbital Shockwave & Spring Morph Animation
+// Celestial Badge with Level-Up Shockwave Animation
 // ============================================================================
 
 interface CelestialBadgeProps {
@@ -91,68 +101,40 @@ function CelestialEvolutionBadge({ tier, size = 44, shockwaveKey = 0 }: Celestia
   const badgeScale = useRef(new Animated.Value(1)).current;
   const shockScale = useRef(new Animated.Value(1)).current;
   const shockOpacity = useRef(new Animated.Value(0)).current;
-  const chromaticPulse = useRef(new Animated.Value(0)).current;
   const prevKeyRef = useRef(shockwaveKey);
 
-  // Continuous gentle pulse for Tier 5 Supernova chromatic ring
-  useEffect(() => {
-    if (!tier.isChromatic) {
-      chromaticPulse.setValue(0);
-      return;
-    }
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(chromaticPulse, {
-          toValue: 1,
-          duration: 1800,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(chromaticPulse, {
-          toValue: 0,
-          duration: 1800,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [tier.isChromatic, chromaticPulse]);
-
-  // Orbital Shockwave & Spring Morph (scale: 0.7 -> 1.15 -> 1.0) on tier level-up
   useEffect(() => {
     if (shockwaveKey === prevKeyRef.current) return;
     prevKeyRef.current = shockwaveKey;
 
-    badgeScale.setValue(0.7);
+    badgeScale.setValue(0.75);
     shockScale.setValue(1);
-    shockOpacity.setValue(0.9);
+    shockOpacity.setValue(0.85);
 
     Animated.parallel([
       Animated.sequence([
-        Animated.spring(badgeScale, {
-          toValue: 1.15,
-          friction: 5,
-          tension: 140,
+        Animated.timing(badgeScale, {
+          toValue: 1.14,
+          duration: 200,
+          easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
-        Animated.spring(badgeScale, {
+        Animated.timing(badgeScale, {
           toValue: 1.0,
-          friction: 6,
-          tension: 110,
+          duration: 200,
+          easing: Easing.out(Easing.cubic),
           useNativeDriver: true,
         }),
       ]),
       Animated.timing(shockScale, {
-        toValue: 2.35,
-        duration: 780,
+        toValue: 2.25,
+        duration: 720,
         easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }),
       Animated.timing(shockOpacity, {
         toValue: 0,
-        duration: 780,
+        duration: 720,
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }),
@@ -163,7 +145,6 @@ function CelestialEvolutionBadge({ tier, size = 44, shockwaveKey = 0 }: Celestia
 
   return (
     <View style={[styles.badgeWrap, { width: size, height: size }]}>
-      {/* Expanding Orbital Shockwave Ring */}
       <Animated.View
         pointerEvents="none"
         style={[
@@ -178,35 +159,6 @@ function CelestialEvolutionBadge({ tier, size = 44, shockwaveKey = 0 }: Celestia
           },
         ]}
       />
-
-      {/* Tier 5 Supernova Iridescent Outer Pulse */}
-      {tier.isChromatic ? (
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            styles.chromaticHalo,
-            {
-              width: size + 10,
-              height: size + 10,
-              borderRadius: (size + 10) / 2,
-              borderColor: tier.secondaryColor,
-              opacity: chromaticPulse.interpolate({
-                inputRange: [0, 1],
-                outputRange: [0.32, 0.82],
-              }),
-              transform: [
-                {
-                  scale: chromaticPulse.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0.96, 1.08],
-                  }),
-                },
-              ],
-            },
-          ]}
-        />
-      ) : null}
-
       <Animated.View style={{ transform: [{ scale: badgeScale }] }}>
         <CelestialStarVisual tier={tier.tierNumber} size={size} />
       </Animated.View>
@@ -215,7 +167,7 @@ function CelestialEvolutionBadge({ tier, size = 44, shockwaveKey = 0 }: Celestia
 }
 
 // ============================================================================
-// Animated Ranked Row with Rank Shift Slide & 1.5s Glow Highlight
+// Ranked Row
 // ============================================================================
 
 interface AnimatedLeaderboardRowProps {
@@ -234,11 +186,11 @@ function AnimatedLeaderboardRow({
 
   useEffect(() => {
     if (rankDelta > 0) {
-      slideY.setValue(14);
-      Animated.spring(slideY, {
+      slideY.setValue(12);
+      Animated.timing(slideY, {
         toValue: 0,
-        friction: 7,
-        tension: 120,
+        duration: 220,
+        easing: Easing.out(Easing.cubic),
         useNativeDriver: true,
       }).start();
     }
@@ -249,7 +201,7 @@ function AnimatedLeaderboardRow({
     glowAnim.setValue(1);
     Animated.timing(glowAnim, {
       toValue: 0,
-      duration: 1500,
+      duration: 700,
       easing: Easing.out(Easing.quad),
       useNativeDriver: false,
     }).start();
@@ -257,17 +209,20 @@ function AnimatedLeaderboardRow({
 
   const highlightBorder = glowAnim.interpolate({
     inputRange: [0, 1],
-    outputRange: [row.isMe ? row.tier.borderColor : colors.borderPearlescent, colors.nodeSelected],
+    outputRange: [row.isMe ? LILAC_BORDER : colors.borderPearlescent, LILAC_BRIGHT],
   });
+
+  const rankColor = getRankColor(row.rank);
 
   return (
     <Animated.View style={{ transform: [{ translateY: slideY }] }}>
       <Animated.View
         style={[
           styles.rowOuter,
+          row.isMe && styles.myRowGlow,
           {
             borderColor: row.isMe ? highlightBorder : colors.borderPearlescent,
-            backgroundColor: row.isMe ? 'rgba(28, 37, 54, 0.84)' : 'rgba(24, 33, 48, 0.62)',
+            backgroundColor: row.isMe ? 'rgba(30, 26, 48, 0.84)' : 'rgba(24, 33, 48, 0.56)',
           },
         ]}
       >
@@ -275,10 +230,11 @@ function AnimatedLeaderboardRow({
           <Text
             style={[
               styles.rankNum,
-              row.rank <= 3 && { color: row.tier.primaryColor },
+              { color: rankColor },
+              row.rank === 1 && styles.rankNumTop,
             ]}
           >
-            {String(row.rank).padStart(2, '0')}
+            {row.rank}
           </Text>
           {rankDelta > 0 ? (
             <View style={styles.deltaPill}>
@@ -291,16 +247,14 @@ function AnimatedLeaderboardRow({
 
         <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
           <View style={styles.inlineRow}>
-            <Text style={typography.planetTitle} numberOfLines={1}>
+            <Text style={[typography.planetTitle, { flexShrink: 1 }]} numberOfLines={1}>
               {row.displayName}
             </Text>
-            {row.isMe ? <TelemetryBadge label="YOU" tone="cyan" /> : null}
+            {row.isMe ? <TelemetryBadge label="You" tone="cyan" /> : null}
           </View>
-          <View style={styles.rowMetrics}>
-            <Text style={typography.telemetryMeta} numberOfLines={1}>
-              {row.nodeCount} NODES · {row.avgWarmth}% WARMTH · {row.tier.name.toUpperCase()}
-            </Text>
-          </View>
+          <Text style={styles.rowMetaText} numberOfLines={1}>
+            {row.nodeCount} contacts · {row.avgWarmth}% warmth
+          </Text>
         </View>
 
         <View style={styles.scoreCol}>
@@ -308,7 +262,9 @@ function AnimatedLeaderboardRow({
             value={row.orbitScore}
             style={[styles.scoreVal, { color: row.tier.primaryColor }]}
           />
-          <Text style={styles.ptsLabel}>PTS</Text>
+          <Text style={[styles.ptsLabel, { color: row.tier.primaryColor, opacity: 0.72 }]}>
+            pts
+          </Text>
         </View>
       </Animated.View>
     </Animated.View>
@@ -316,14 +272,14 @@ function AnimatedLeaderboardRow({
 }
 
 // ============================================================================
-// Main Telemetry Leaderboard View
+// Main Leaderboard View
 // ============================================================================
 
 export function TelemetryLeaderboardView() {
   const profile = useAuthStore((s) => s.profile);
+  const isDemoMode = useAuthStore((s) => s.isDemoMode);
   const allNodes = useNetworkStore((s) => s.allNodes);
   const eventLeaderboard = useEventArenaStore((s) => s.leaderboard);
-  const activeEvent = useEventArenaStore((s) => s.activeEvent);
   const active = useActiveTheme();
 
   const [scope, setScope] = useState<LeaderboardScope>('event');
@@ -332,29 +288,6 @@ export function TelemetryLeaderboardView() {
   const [shockwaveKey, setShockwaveKey] = useState(0);
   const [highlightTrigger, setHighlightTrigger] = useState(0);
   const [rankDeltas, setRankDeltas] = useState<Record<string, number>>({});
-
-  // Breathing halo animation for #1 Podium Card
-  const haloAnim = useRef(new Animated.Value(0)).current;
-  useEffect(() => {
-    const loop = Animated.loop(
-      Animated.sequence([
-        Animated.timing(haloAnim, {
-          toValue: 1,
-          duration: 2100,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-        Animated.timing(haloAnim, {
-          toValue: 0,
-          duration: 2100,
-          easing: Easing.inOut(Easing.sin),
-          useNativeDriver: true,
-        }),
-      ])
-    );
-    loop.start();
-    return () => loop.stop();
-  }, [haloAnim]);
 
   const rows = useMemo(
     () =>
@@ -375,7 +308,6 @@ export function TelemetryLeaderboardView() {
     [myRow?.orbitScore]
   );
 
-  // Track rank shifts & tier level-ups cleanly
   const prevRanksRef = useRef<Record<string, number>>({});
   const prevTierRef = useRef<number | null>(null);
   const prevScopeRef = useRef<LeaderboardScope>(scope);
@@ -433,12 +365,12 @@ export function TelemetryLeaderboardView() {
 
   return (
     <View style={{ gap: spacing.md }}>
-      {/* Segmented Scope Toggle: EVENT ORBIT | ALL-TIME CONSTELLATION */}
+      {/* Clean Segmented Toggle: EVENT | ALL-TIME */}
       <View style={styles.scopeBar}>
         {(
           [
-            { key: 'event', label: 'EVENT ORBIT' },
-            { key: 'global', label: 'ALL-TIME CONSTELLATION' },
+            { key: 'event', label: 'EVENT' },
+            { key: 'global', label: 'ALL-TIME' },
           ] as const
         ).map((item) => {
           const isActive = scope === item.key;
@@ -452,9 +384,9 @@ export function TelemetryLeaderboardView() {
               style={[
                 styles.scopeBtn,
                 isActive && {
-                  backgroundColor: active.primaryGlow,
+                  backgroundColor: 'rgba(192, 132, 252, 0.16)',
                   borderWidth: 1,
-                  borderColor: active.badgeBorder,
+                  borderColor: LILAC_BORDER,
                 },
               ]}
             >
@@ -462,7 +394,7 @@ export function TelemetryLeaderboardView() {
                 numberOfLines={1}
                 style={[
                   typography.telemetryLabel,
-                  isActive && { color: active.primaryAccent },
+                  isActive && { color: LILAC_BRIGHT },
                 ]}
               >
                 {item.label}
@@ -472,17 +404,14 @@ export function TelemetryLeaderboardView() {
         })}
       </View>
 
-      {/* Top 3 Orbital Podium Cards */}
+      {/* Top 3 Podium */}
       {podiumFirst ? (
         <View style={styles.podiumRow}>
-          {/* #2 Podium */}
           {podiumSecond ? (
             <View style={styles.podiumSide}>
-              <GlassBlockCard rimColor={podiumSecond.tier.borderColor} padded={false}>
+              <GlassBlockCard rimColor="rgba(192, 132, 252, 0.38)" padded={false}>
                 <View style={styles.podiumInner}>
-                  <Text style={[styles.podiumRank, { color: podiumSecond.tier.primaryColor }]}>
-                    #02
-                  </Text>
+                  <Text style={[styles.podiumRank, { color: getRankColor(2) }]}>2</Text>
                   <View style={styles.podiumAvatarWrap}>
                     <OrbitalAvatar
                       name={podiumSecond.displayName}
@@ -502,9 +431,6 @@ export function TelemetryLeaderboardView() {
                     value={podiumSecond.orbitScore}
                     style={[styles.podiumScore, { color: podiumSecond.tier.primaryColor }]}
                   />
-                  <Text style={styles.podiumMeta} numberOfLines={1}>
-                    {podiumSecond.nodeCount}N · {podiumSecond.avgWarmth}%
-                  </Text>
                 </View>
               </GlassBlockCard>
             </View>
@@ -512,36 +438,12 @@ export function TelemetryLeaderboardView() {
             <View style={styles.podiumSide} />
           )}
 
-          {/* #1 Center Elevated Podium with Breathing Halo */}
           <View style={styles.podiumCenter}>
-            <Animated.View
-              pointerEvents="none"
-              style={[
-                styles.podiumBreathHalo,
-                {
-                  borderColor: podiumFirst.tier.primaryColor,
-                  opacity: haloAnim.interpolate({
-                    inputRange: [0, 1],
-                    outputRange: [0.22, 0.68],
-                  }),
-                  transform: [
-                    {
-                      scale: haloAnim.interpolate({
-                        inputRange: [0, 1],
-                        outputRange: [0.98, 1.03],
-                      }),
-                    },
-                  ],
-                },
-              ]}
-            />
-            <GlassBlockCard rimColor={podiumFirst.tier.primaryColor} padded={false}>
+            <GlassBlockCard rimColor={LILAC_BORDER} padded={false} style={styles.lilacCardGlow}>
               <View style={[styles.podiumInner, { paddingVertical: spacing.md }]}>
                 <View style={styles.crownRow}>
-                  <Crown size={12} color={podiumFirst.tier.primaryColor} />
-                  <Text style={[styles.podiumRank, { color: podiumFirst.tier.primaryColor }]}>
-                    #01
-                  </Text>
+                  <Crown size={12} color={LILAC_BRIGHT} />
+                  <Text style={[styles.podiumRank, { color: getRankColor(1) }]}>1</Text>
                 </View>
                 <View style={styles.podiumAvatarWrap}>
                   <OrbitalAvatar
@@ -562,21 +464,15 @@ export function TelemetryLeaderboardView() {
                   value={podiumFirst.orbitScore}
                   style={[styles.podiumScoreHero, { color: podiumFirst.tier.primaryColor }]}
                 />
-                <Text style={styles.podiumMeta} numberOfLines={1}>
-                  {podiumFirst.nodeCount}N · {podiumFirst.avgWarmth}%
-                </Text>
               </View>
             </GlassBlockCard>
           </View>
 
-          {/* #3 Podium */}
           {podiumThird ? (
             <View style={styles.podiumSide}>
-              <GlassBlockCard rimColor={podiumThird.tier.borderColor} padded={false}>
+              <GlassBlockCard rimColor="rgba(192, 132, 252, 0.28)" padded={false}>
                 <View style={styles.podiumInner}>
-                  <Text style={[styles.podiumRank, { color: podiumThird.tier.primaryColor }]}>
-                    #03
-                  </Text>
+                  <Text style={[styles.podiumRank, { color: getRankColor(3) }]}>3</Text>
                   <View style={styles.podiumAvatarWrap}>
                     <OrbitalAvatar
                       name={podiumThird.displayName}
@@ -596,9 +492,6 @@ export function TelemetryLeaderboardView() {
                     value={podiumThird.orbitScore}
                     style={[styles.podiumScore, { color: podiumThird.tier.primaryColor }]}
                   />
-                  <Text style={styles.podiumMeta} numberOfLines={1}>
-                    {podiumThird.nodeCount}N · {podiumThird.avgWarmth}%
-                  </Text>
                 </View>
               </GlassBlockCard>
             </View>
@@ -608,23 +501,20 @@ export function TelemetryLeaderboardView() {
         </View>
       ) : null}
 
-      {/* Personal Tier Evolution & Progress Card */}
+      {/* Personal Rank & Progress Card */}
       {myRow ? (
-        <GlassBlockCard rimColor={myRow.tier.borderColor}>
+        <GlassBlockCard rimColor={LILAC_BORDER} style={styles.lilacCardGlow}>
           <View style={{ gap: spacing.md }}>
             <View style={styles.myTopRow}>
               <CelestialEvolutionBadge
                 tier={myRow.tier}
-                size={52}
+                size={48}
                 shockwaveKey={shockwaveKey}
               />
               <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
-                <Text style={typography.telemetryLabel} numberOfLines={1}>
-                  TIER 0{myRow.tier.tierNumber} · {myRow.tier.name.toUpperCase()}
-                </Text>
                 <View style={styles.inlineRow}>
                   <Text style={typography.h3} numberOfLines={1}>
-                    Rank #{String(myRow.rank).padStart(2, '0')}
+                    Rank #{myRow.rank}
                   </Text>
                   {rankDeltas[myRow.uid] ? (
                     <View style={styles.deltaPill}>
@@ -632,63 +522,55 @@ export function TelemetryLeaderboardView() {
                     </View>
                   ) : null}
                 </View>
-                <Text style={typography.telemetryMeta} numberOfLines={1}>
-                  {scope === 'event'
-                    ? activeEvent?.name ?? 'Active Event Orbit'
-                    : 'All-Time Constellation Standing'}
+                <Text
+                  style={[typography.telemetryMeta, { color: myRow.tier.primaryColor }]}
+                  numberOfLines={1}
+                >
+                  {myRow.tier.name}
                 </Text>
+              </View>
+              <View style={styles.scoreCol}>
+                <OdometerNumber
+                  value={myRow.orbitScore}
+                  style={[styles.myHeroScore, { color: myRow.tier.primaryColor }]}
+                />
+                <Text style={styles.ptsLabel}>pts</Text>
               </View>
             </View>
 
-            {/* Rolling Odometer Trio: Nodes · Avg Warmth % · Orbit Score */}
+            {/* Compact 2-Column Stat Strip */}
             <View style={styles.statsTrio}>
               <View style={styles.statBox}>
-                <View style={styles.statLabelRow}>
-                  <Users size={11} color={active.primaryAccent} />
-                  <Text style={typography.telemetryLabel}>NODES</Text>
-                </View>
                 <OdometerNumber value={myRow.nodeCount} style={styles.statVal} />
+                <Text style={styles.statCaption}>Contacts</Text>
               </View>
               <View style={styles.statBox}>
-                <View style={styles.statLabelRow}>
-                  <Flame size={11} color={colors.nodeSelected} />
-                  <Text style={typography.telemetryLabel}>WARMTH</Text>
-                </View>
                 <OdometerNumber
                   value={myRow.avgWarmth}
                   suffix="%"
                   style={[styles.statVal, { color: colors.nodeSelected }]}
                 />
-              </View>
-              <View style={styles.statBox}>
-                <View style={styles.statLabelRow}>
-                  <Sparkles size={11} color={myRow.tier.primaryColor} />
-                  <Text style={typography.telemetryLabel}>ORBIT</Text>
-                </View>
-                <OdometerNumber
-                  value={myRow.orbitScore}
-                  style={[styles.statVal, { color: myRow.tier.primaryColor }]}
-                />
+                <Text style={styles.statCaption}>Avg Warmth</Text>
               </View>
             </View>
 
-            {/* Sleek Tier Evolution Progress Bar */}
+            {/* Tier Progress Bar */}
             <View style={{ gap: 6 }}>
               <View style={styles.progressHeader}>
-                <Text style={typography.telemetryMeta} numberOfLines={1}>
+                <Text style={styles.progressText} numberOfLines={1}>
                   {evolution.next
-                    ? `${evolution.percentToNext}% to ${evolution.next.name} • +${evolution.nodesNeeded} ${evolution.nodesNeeded === 1 ? 'Node' : 'Nodes'} needed`
-                    : 'MAX CELESTIAL TIER • SUPERNOVA ACHIEVED'}
+                    ? `${evolution.percentToNext}% to ${evolution.next.name} · +${evolution.nodesNeeded} ${evolution.nodesNeeded === 1 ? 'contact' : 'contacts'}`
+                    : `${myRow.tier.name} · Top Tier`}
                 </Text>
               </View>
               <View style={styles.progressTrack}>
-                <Svg width="100%" height={8}>
+                <Svg width="100%" height={7}>
                   <Defs>
                     <LinearGradient id="evoProgressGrad" x1="0%" y1="0%" x2="100%" y2="0%">
-                      <Stop offset="0%" stopColor={myRow.tier.primaryColor} stopOpacity="1" />
+                      <Stop offset="0%" stopColor={LILAC_BRIGHT} stopOpacity="1" />
                       <Stop
                         offset="100%"
-                        stopColor={evolution.next?.primaryColor ?? colors.nodeSelected}
+                        stopColor={evolution.next?.primaryColor ?? myRow.tier.primaryColor}
                         stopOpacity="1"
                       />
                     </LinearGradient>
@@ -697,50 +579,46 @@ export function TelemetryLeaderboardView() {
                     x={0}
                     y={0}
                     width={`${Math.max(4, evolution.percentToNext)}%`}
-                    height={8}
-                    rx={4}
+                    height={7}
+                    rx={3.5}
                     fill="url(#evoProgressGrad)"
                   />
                 </Svg>
               </View>
             </View>
 
-            {/* Presentation / Live Demo Boost Trigger */}
-            <View style={styles.boostRow}>
-              <TelemetryButton
-                label="SIMULATE NODE + WARMTH BOOST"
-                onPress={handleSimulateBoost}
-                variant="cyan"
-                size="sm"
-                style={{ flex: 1 }}
-                icon={<Zap size={12} color={active.primaryAccent} />}
-              />
-              {simBonusNodes > 0 ? (
+            {/* Demo-Only Boost Trigger */}
+            {isDemoMode ? (
+              <View style={styles.boostRow}>
                 <TelemetryButton
-                  label="RESET"
-                  onPress={() => {
-                    setSimBonusNodes(0);
-                    setSimBonusWarmth(0);
-                    setRankDeltas({});
-                  }}
-                  variant="ghost"
+                  label="SIMULATE BOOST"
+                  onPress={handleSimulateBoost}
+                  variant="cyan"
                   size="sm"
+                  style={{ flex: 1 }}
+                  icon={<Zap size={12} color={active.primaryAccent} />}
                 />
-              ) : null}
-            </View>
+                {simBonusNodes > 0 ? (
+                  <TelemetryButton
+                    label="RESET"
+                    onPress={() => {
+                      setSimBonusNodes(0);
+                      setSimBonusWarmth(0);
+                      setRankDeltas({});
+                    }}
+                    variant="ghost"
+                    size="sm"
+                  />
+                ) : null}
+              </View>
+            ) : null}
           </View>
         </GlassBlockCard>
       ) : null}
 
-      {/* Full Ranked Standings List */}
+      {/* Standings List */}
       <View style={{ gap: spacing.sm }}>
-        <View style={styles.listHeader}>
-          <TrendingUp size={13} color={active.primaryAccent} />
-          <Text style={typography.telemetryLabel}>
-            {scope === 'event' ? 'LIVE EVENT ORBIT STANDINGS' : 'ALL-TIME CONSTELLATION RANKINGS'}
-          </Text>
-        </View>
-
+        <Text style={[typography.telemetryLabel, { paddingHorizontal: 2 }]}>STANDINGS</Text>
         {rows.map((row) => (
           <AnimatedLeaderboardRow
             key={`${scope}_${row.uid}`}
@@ -785,22 +663,12 @@ const styles = StyleSheet.create({
   podiumCenter: {
     flex: 1.15,
     minWidth: 0,
-    position: 'relative',
-  },
-  podiumBreathHalo: {
-    position: 'absolute',
-    top: -3,
-    left: -3,
-    right: -3,
-    bottom: -3,
-    borderRadius: radii.card + 3,
-    borderWidth: 1.5,
   },
   podiumInner: {
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.sm + 2,
     paddingHorizontal: 6,
     alignItems: 'center',
-    gap: 4,
+    gap: 5,
   },
   podiumAvatarWrap: {
     position: 'relative',
@@ -812,7 +680,7 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: -5,
     right: -7,
-    backgroundColor: 'rgba(11, 16, 27, 0.9)',
+    backgroundColor: 'rgba(11, 16, 27, 0.92)',
     borderRadius: 12,
     padding: 1,
   },
@@ -820,19 +688,19 @@ const styles = StyleSheet.create({
     position: 'absolute',
     bottom: -6,
     right: -8,
-    backgroundColor: 'rgba(11, 16, 27, 0.92)',
+    backgroundColor: 'rgba(11, 16, 27, 0.94)',
     borderRadius: 14,
     padding: 1,
   },
   crownRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
   },
   podiumRank: {
     fontFamily: fonts.mono,
-    fontSize: 11,
-    letterSpacing: 0.8,
+    fontSize: 12,
+    fontWeight: '700',
     fontVariant: ['tabular-nums'],
   },
   podiumName: {
@@ -851,16 +719,15 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontVariant: ['tabular-nums'],
   },
-  podiumMeta: {
-    fontFamily: fonts.mono,
-    fontSize: 9,
-    color: colors.textSecondary,
-    fontVariant: ['tabular-nums'],
-  },
   myTopRow: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.md,
+  },
+  myHeroScore: {
+    fontFamily: fonts.mono,
+    fontSize: 19,
+    fontVariant: ['tabular-nums'],
   },
   badgeWrap: {
     alignItems: 'center',
@@ -871,58 +738,43 @@ const styles = StyleSheet.create({
     position: 'absolute',
     borderWidth: 2,
   },
-  chromaticHalo: {
-    position: 'absolute',
-    borderWidth: 1.5,
-  },
-  badgeNumOverlay: {
-    position: 'absolute',
-    top: 0,
-    right: 0,
-    bottom: 0,
-    left: 0,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  badgeNumText: {
-    fontFamily: fonts.mono,
-    fontSize: 10,
-    fontWeight: '700',
-  },
   statsTrio: {
     flexDirection: 'row',
-    gap: spacing.xs,
+    gap: spacing.sm,
   },
   statBox: {
     flex: 1,
-    paddingVertical: 8,
-    paddingHorizontal: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 10,
     borderRadius: radii.sm,
     borderWidth: 1,
     borderColor: colors.borderPearlescent,
-    backgroundColor: 'rgba(11, 16, 27, 0.55)',
+    backgroundColor: 'rgba(11, 16, 27, 0.52)',
     alignItems: 'center',
-    gap: 3,
-  },
-  statLabelRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
+    gap: 2,
   },
   statVal: {
     fontFamily: fonts.mono,
-    fontSize: 15,
+    fontSize: 16,
     color: colors.textPrimary,
     fontVariant: ['tabular-nums'],
+  },
+  statCaption: {
+    fontSize: 11,
+    color: colors.textSecondary,
   },
   progressHeader: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
   },
+  progressText: {
+    fontSize: 12,
+    color: colors.textSecondary,
+  },
   progressTrack: {
-    height: 8,
-    borderRadius: 4,
+    height: 7,
+    borderRadius: 3.5,
     backgroundColor: 'rgba(11, 16, 27, 0.72)',
     borderWidth: 1,
     borderColor: colors.borderPearlescent,
@@ -933,31 +785,50 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.xs,
   },
-  listHeader: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: 2,
-  },
   rowOuter: {
     flexDirection: 'row',
     alignItems: 'center',
     paddingHorizontal: spacing.md,
-    paddingVertical: 11,
+    paddingVertical: 12,
     borderRadius: radii.card,
-    borderWidth: 1.2,
+    borderWidth: 1.25,
     gap: spacing.sm,
   },
+  myRowGlow: {
+    shadowColor: '#A855F7',
+    shadowOpacity: 0.28,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 0 },
+    elevation: 4,
+  },
+  lilacCardGlow: {
+    shadowColor: '#A855F7',
+    shadowOpacity: 0.24,
+    shadowRadius: 12,
+    shadowOffset: { width: 0, height: 2 },
+    elevation: 4,
+  },
   rankCol: {
-    width: 34,
+    width: 28,
     alignItems: 'center',
     gap: 2,
   },
   rankNum: {
     fontFamily: fonts.mono,
-    fontSize: 14,
+    fontSize: 15,
     color: colors.textSecondary,
     fontVariant: ['tabular-nums'],
+  },
+  rankNumTop: {
+    fontWeight: '700',
+    textShadowColor: 'rgba(192, 132, 252, 0.55)',
+    textShadowOffset: { width: 0, height: 0 },
+    textShadowRadius: 8,
+  },
+  rowMetaText: {
+    fontSize: 12,
+    color: colors.textSecondary,
+    flexShrink: 1,
   },
   deltaPill: {
     paddingHorizontal: 5,
@@ -978,10 +849,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: 6,
   },
-  rowMetrics: {
-    flexDirection: 'row',
-    alignItems: 'center',
-  },
   scoreCol: {
     alignItems: 'flex-end',
   },
@@ -992,9 +859,8 @@ const styles = StyleSheet.create({
   },
   ptsLabel: {
     fontFamily: fonts.mono,
-    fontSize: 9,
+    fontSize: 10,
     color: colors.textSecondary,
-    letterSpacing: 0.6,
   },
   odometerBase: {
     fontVariant: ['tabular-nums'],
