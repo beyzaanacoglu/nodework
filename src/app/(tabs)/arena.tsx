@@ -16,6 +16,7 @@ import {
   CalendarPlus,
   CheckCircle2,
   ExternalLink,
+  Eye,
   MapPin,
   Plus,
   Radio,
@@ -54,6 +55,7 @@ import {
 } from '../../services/lumaCalendarService';
 import { ScoreBreakdownSheet } from '../../components/stellar';
 import { TelemetryLeaderboardView } from '../../components/leaderboard/TelemetryLeaderboardView';
+import { EventIntelModal } from '../../components/arena/EventIntelModal';
 import { NodeworkEvent } from '../../types/models';
 
 type ArenaTab = 'leaderboard' | 'verify' | 'discover';
@@ -89,6 +91,7 @@ export default function EventArenaScreen() {
   const [joinModalOpen, setJoinModalOpen] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
   const [lumaSyncModalOpen, setLumaSyncModalOpen] = useState(false);
+  const [inspectedEvent, setInspectedEvent] = useState<NodeworkEvent | null>(null);
   const [breakdownOpen, setBreakdownOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [eventCodeInput, setEventCodeInput] = useState('');
@@ -458,7 +461,7 @@ export default function EventArenaScreen() {
               [
                 { key: 'leaderboard', label: 'LEADERBOARD' },
                 { key: 'verify', label: 'ATTENDEES' },
-                { key: 'discover', label: 'NEARBY' },
+                { key: 'discover', label: 'CHECK-IN' },
               ] as const
             ).map((item) => (
             <Pressable
@@ -571,34 +574,45 @@ export default function EventArenaScreen() {
           </View>
         ) : null}
 
-        {/* Tab 3: Discover Nearby Events (GPS + Luma Calendar Sync) */}
+        {/* Tab 3: Event Check-In (GPS + Luma Calendar Sync) */}
         {tab === 'discover' ? (
           <View style={{ gap: spacing.sm + 2 }}>
             {/* Luma Calendar & GPS Control Strip */}
             <GlassBlockCard rimColor="rgba(192, 132, 252, 0.34)">
               <View style={{ gap: spacing.sm }}>
-                <View style={styles.lumaHeaderRow}>
-                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <View style={styles.lumaHeaderStack}>
+                  <View style={{ gap: 2 }}>
                     <View style={styles.inlineRow}>
                       <Sparkles size={13} color="#D8B4FE" />
-                      <Text style={typography.telemetryLabel} numberOfLines={1}>
+                      <Text
+                        style={[typography.telemetryLabel, { flexShrink: 1 }]}
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
+                        minimumFontScale={0.78}
+                      >
                         {lumaLiveSynced
                           ? `LUMA LIVE · ${nearbyCityLabel.toUpperCase()}`
                           : `LUMA CALENDAR · ${nearbyCityLabel.toUpperCase()}`}
                       </Text>
                     </View>
-                    <Text style={typography.telemetryMeta} numberOfLines={1}>
+                    <Text
+                      style={[typography.telemetryMeta, { flexShrink: 1 }]}
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      minimumFontScale={0.78}
+                    >
                       {hasGpsFix ? 'GPS active · ' : ''}
                       {nearbyEvents.length} {nearbyEvents.length === 1 ? 'event' : 'events'} ready
                     </Text>
                   </View>
-                  <View style={styles.headerActions}>
+                  <View style={styles.lumaActionRow}>
                     <TelemetryButton
                       label={loadingNearby ? 'SYNCING' : 'REFRESH'}
                       onPress={() => refreshNearbyEvents(80, selectedLumaCity)}
                       variant="carbon"
                       size="sm"
                       disabled={loadingNearby}
+                      style={{ flex: 1 }}
                       icon={<RefreshCw size={11} color={colors.textSecondary} />}
                     />
                     <TelemetryButton
@@ -606,6 +620,7 @@ export default function EventArenaScreen() {
                       onPress={() => setLumaSyncModalOpen(true)}
                       variant="cyan"
                       size="sm"
+                      style={{ flex: 1 }}
                       icon={<CalendarPlus size={11} color={colors.accentCyan} />}
                     />
                   </View>
@@ -730,8 +745,16 @@ export default function EventArenaScreen() {
                         disabled={Boolean(isActive) || busy}
                         variant={isActive ? 'carbon' : 'cyan'}
                         size="sm"
-                        style={{ flex: 1 }}
+                        style={{ flex: 1, minWidth: 92 }}
                       />
+                      <Pressable
+                        onPress={() => setInspectedEvent(event)}
+                        accessibilityLabel="Inspect Event"
+                        accessibilityRole="button"
+                        style={styles.inspectIconBtn}
+                      >
+                        <Eye size={15} color="#D8B4FE" />
+                      </Pressable>
                       {event.lumaUrl ? (
                         <TelemetryButton
                           label="LUMA"
@@ -829,6 +852,21 @@ export default function EventArenaScreen() {
           variant="cyan"
         />
       </TelemetryModal>
+
+      {/* Event Intel Inspection Modal */}
+      <EventIntelModal
+        visible={Boolean(inspectedEvent)}
+        event={inspectedEvent}
+        isActive={Boolean(
+          inspectedEvent &&
+            (activeEvent?.id === inspectedEvent.id ||
+              (activeEvent?.code &&
+                activeEvent.code.toUpperCase() === inspectedEvent.code.toUpperCase()))
+        )}
+        busy={busy}
+        onClose={() => setInspectedEvent(null)}
+        onCheckIn={handleCheckInNearby}
+      />
 
       {/* Stellar Evolution & Scoring Engine Breakdown Drawer */}
       <ScoreBreakdownSheet
@@ -930,11 +968,13 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.borderTitanium,
   },
-  lumaHeaderRow: {
+  lumaHeaderStack: {
+    gap: spacing.xs + 2,
+  },
+  lumaActionRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
   cityPillsRow: {
     flexDirection: 'row',
@@ -963,7 +1003,18 @@ const styles = StyleSheet.create({
   },
   nearbyActionRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing.xs,
+  },
+  inspectIconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(192, 132, 252, 0.45)',
+    backgroundColor: 'rgba(168, 85, 247, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
 });
