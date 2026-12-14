@@ -19,7 +19,6 @@ import {
   Lock,
   MapPin,
   MessageSquare,
-  Orbit,
   Plus,
   Radio,
   Sparkles,
@@ -36,7 +35,7 @@ import {
   TelemetryInput,
   TelemetryModal,
 } from '../ui';
-import { StellarPlanetOrb } from '../stellar';
+import { CelestialStarVisual } from '../CelestialStarVisual';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useEventArenaStore } from '../../store/useEventArenaStore';
 import { useNetworkStore } from '../../store/useNetworkStore';
@@ -280,9 +279,7 @@ export function EventFeedView({
               ) : null}
               <View style={{ flex: 1, minWidth: 0 }}>
                 <Text style={typography.telemetryLabel} numberOfLines={1}>
-                  {effectiveArchived
-                    ? 'ORBIT ARCHIVE // READ-ONLY FEED'
-                    : 'EVENT FEED // ATTENDEE ORBIT'}
+                  {effectiveArchived ? 'ORBIT ARCHIVE' : 'EVENT FEED // ATTENDEE ORBIT'}
                 </Text>
                 <Text
                   style={[typography.h1, { fontSize: layout.h1FontSize }]}
@@ -348,7 +345,7 @@ export function EventFeedView({
                         tone="neutral"
                         icon={<Archive size={10} color={active.steelSlate} />}
                       />
-                      <TelemetryBadge label={event.code} tone="neutral" />
+                      <TelemetryBadge label={event.code.toUpperCase()} tone="neutral" />
                     </View>
                     <Text style={typography.h3}>{event.name}</Text>
                     <View style={styles.venueRow}>
@@ -372,7 +369,7 @@ export function EventFeedView({
                         tone="cyan"
                         icon={<Radio size={10} color={active.primaryAccent} />}
                       />
-                      <TelemetryBadge label={event.code} tone="neutral" />
+                      <TelemetryBadge label={event.code.toUpperCase()} tone="neutral" />
                     </View>
                     <Text style={typography.h3}>{event.name}</Text>
                     <View style={styles.venueRow}>
@@ -436,7 +433,7 @@ export function EventFeedView({
                             <Text style={typography.planetTitle} numberOfLines={1}>
                               {post.authorName}
                             </Text>
-                            <StellarPlanetOrb tierId={post.authorTier} size={22} />
+                            <CelestialStarVisual tier={post.authorTier} size={22} />
                           </View>
                           <Text style={typography.telemetryMeta} numberOfLines={1}>
                             {[post.authorTitle, post.authorCompany].filter(Boolean).join(' · ')}
@@ -509,23 +506,6 @@ export function EventFeedView({
                         >
                           <MessageSquare size={13} color={colors.textSecondary} />
                           <Text style={styles.actionText}>{post.commentsCount}</Text>
-                        </Pressable>
-
-                        <Pressable
-                          onPress={() =>
-                            resolvedConnectionId
-                              ? router.push(`/chat/${resolvedConnectionId}`)
-                              : Alert.alert(
-                                  'Link Orbit',
-                                  'Use the Connect tab to establish a mutual handshake before starting a 1-on-1 chat.'
-                                )
-                          }
-                          style={styles.actionBtn}
-                        >
-                          <Orbit size={13} color={active.steelSlate} />
-                          <Text style={[styles.actionText, { color: active.steelSlate }]}>
-                            {resolvedConnectionId ? 'OPEN CHAT' : 'LINK ORBIT'}
-                          </Text>
                         </Pressable>
                       </View>
                     </View>

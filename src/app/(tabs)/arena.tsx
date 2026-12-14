@@ -292,8 +292,9 @@ export default function EventArenaScreen() {
                 <View style={styles.liveRow}>
                   <Radio size={14} color={colors.accentCrimson} />
                   <Text style={[typography.telemetryLabel, { color: colors.accentCrimson }]}>
-                    ACTIVE CHECK-IN · {activeEvent.code}
+                    ACTIVE CHECK-IN
                   </Text>
+                  <TelemetryBadge label={activeEvent.code.toUpperCase()} tone="neutral" />
                 </View>
                 <Pressable onPress={handleLeaveEvent} hitSlop={8}>
                   <Text style={[typography.telemetryLabel, { color: colors.textSecondary }]}>
@@ -511,10 +512,13 @@ export default function EventArenaScreen() {
                 <TelemetryCard key={event.id} accent={isActive ? 'crimson' : 'titanium'}>
                   <View style={{ gap: spacing.sm }}>
                     <View style={styles.eventTopRow}>
-                      <TelemetryBadge
-                        label={`${distLabel} · ${event.code}`}
-                        tone={isWithinGeofence ? 'cyan' : 'neutral'}
-                      />
+                      <View style={styles.badgeWrap}>
+                        <TelemetryBadge
+                          label={distLabel}
+                          tone={isWithinGeofence ? 'cyan' : 'neutral'}
+                        />
+                        <TelemetryBadge label={event.code.toUpperCase()} tone="neutral" />
+                      </View>
                       <TelemetryBadge
                         label={`${event.roleBreakdown.c_level} C-LEVEL`}
                         tone="crimson"
