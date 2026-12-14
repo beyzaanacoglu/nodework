@@ -86,8 +86,21 @@ export default function EventArenaScreen() {
   const handleJoinByCode = async () => {
     if (!eventCodeInput.trim()) return;
     if (isDemoMode) {
+      const normalized = eventCodeInput.trim().toUpperCase();
+      const matched = nearbyEvents.find((item) => item.event.code.toUpperCase() === normalized)?.event;
+      if (matched) {
+        useEventArenaStore.getState().enterDemoEvent(matched);
+        setTab('leaderboard');
+      } else if (nearbyEvents[0]?.event) {
+        useEventArenaStore.getState().enterDemoEvent({
+          ...nearbyEvents[0].event,
+          code: normalized,
+        });
+        setTab('leaderboard');
+      }
+      setEventCodeInput('');
       setJoinModalOpen(false);
-      Alert.alert('Demo Mode', `Checked in to ${eventCodeInput.trim().toUpperCase()}.`);
+      Alert.alert('Demo Mode', `Checked in to ${normalized}.`);
       return;
     }
     try {
@@ -465,7 +478,7 @@ export default function EventArenaScreen() {
                       label={isActive ? 'CURRENTLY CHECKED IN' : 'I AM HERE // CHECK IN'}
                       onPress={() => {
                         if (isDemoMode) {
-                          useEventArenaStore.setState({ activeEventId: event.id, activeEvent: event });
+                          useEventArenaStore.getState().enterDemoEvent(event);
                           setTab('leaderboard');
                           return;
                         }

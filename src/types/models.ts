@@ -328,3 +328,36 @@ export interface EventScoreBreakdown {
   alreadyScored: boolean;
 }
 
+/**
+ * Event-scoped Orbit Feed post — strictly visible to verified attendees of `eventId`.
+ */
+export interface EventFeedPost {
+  id: string;
+  eventId: string;
+  authorUid: string;
+  authorName: string;
+  authorTitle: string;
+  authorCompany: string;
+  authorTier: ConstellationTier;
+  connectionId?: string;
+  eventTag?: string;
+  body: string;
+  photoUrl?: string;
+  resonatesCount: number;
+  resonatedByMe: boolean;
+  commentsCount: number;
+  createdAt: number;
+}
+
+/**
+ * Summary card model for the Profile "Past Events / Orbit Archive" section.
+ */
+export interface PastEventSummary {
+  event: NodeworkEvent;
+  attendedAt: number;
+  gpsVerified: boolean;
+  connectionsCount: number;
+  postsCount: number;
+}
+
+

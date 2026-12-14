@@ -10,6 +10,7 @@ import {
   LocationTag,
   NodeworkEvent,
   OCRBusinessCardResult,
+  PastEventSummary,
   RoleBreakdown,
   ScannedContact,
   SeniorityLevel,
@@ -27,6 +28,7 @@ import {
   DEPTH_BONUSES,
   ROLE_MULTIPLIERS,
 } from '../utils/calculateNetworkScore';
+import { isEventArchived } from '../utils/eventLifecycle';
 
 // ============================================================================
 // Scoring Constants & Astrophysical Stellar Tier Definitions
@@ -428,6 +430,90 @@ export async function getActiveEventId(uid: string): Promise<string | null> {
     .eq('uid', uid)
     .maybeSingle();
   return (data?.active_event_id as string | null) ?? null;
+}
+
+export async function fetchEventById(eventId: string): Promise<NodeworkEvent | null> {
+  if (!isSupabaseConfigured() || !supabase || !eventId) return null;
+  const { data } = await supabase
+    .from('events')
+    .select('*')
+    .eq('id', eventId)
+    .maybeSingle();
+  return data ? mapEventRow(data as EventRow) : null;
+}
+
+export async function checkIsEventAttendee(eventId: string, uid: string): Promise<boolean> {
+  if (!isSupabaseConfigured() || !supabase || !eventId || !uid) return false;
+  const { data } = await supabase
+    .from('event_checkins')
+    .select('uid')
+    .eq('event_id', eventId)
+    .eq('uid', uid)
+    .maybeSingle();
+  return Boolean(data);
+}
+
+/**
+ * Returns all events the user checked into whose event day has passed (end_date < today),
+ * ordered newest first, with per-event posts & connections counts.
+ */
+export async function fetchUserPastEvents(uid: string): Promise<PastEventSummary[]> {
+  if (!isSupabaseConfigured() || !supabase || !uid) return [];
+
+  const { data: checkInRows } = await supabase
+    .from('event_checkins')
+    .select('event_id, checked_in_at, gps_verified, networked_count')
+    .eq('uid', uid);
+
+  if (!checkInRows || checkInRows.length === 0) return [];
+
+  const eventIds = checkInRows.map((r) => r.event_id as string);
+  const checkInByEvent = new Map(
+    checkInRows.map((r) => [
+      r.event_id as string,
+      {
+        attendedAt: Number(r.checked_in_at),
+        gpsVerified: Boolean(r.gps_verified),
+        networkedCount: Number(r.networked_count ?? 0),
+      },
+    ])
+  );
+
+  const [{ data: eventRows }, { data: postRows }, { data: lbRows }] = await Promise.all([
+    supabase.from('events').select('*').in('id', eventIds),
+    supabase.from('feed_posts').select('event_id').in('event_id', eventIds),
+    supabase
+      .from('event_leaderboard')
+      .select('event_id, connections_count')
+      .eq('uid', uid)
+      .in('event_id', eventIds),
+  ]);
+
+  const postsCountByEvent = new Map<string, number>();
+  for (const row of postRows ?? []) {
+    const id = row.event_id as string;
+    postsCountByEvent.set(id, (postsCountByEvent.get(id) ?? 0) + 1);
+  }
+
+  const lbConnCountByEvent = new Map<string, number>();
+  for (const row of lbRows ?? []) {
+    lbConnCountByEvent.set(row.event_id as string, Number(row.connections_count ?? 0));
+  }
+
+  return ((eventRows ?? []) as EventRow[])
+    .map(mapEventRow)
+    .filter((ev) => isEventArchived(ev))
+    .sort((a, b) => b.endsAt - a.endsAt)
+    .map((event) => {
+      const ci = checkInByEvent.get(event.id);
+      return {
+        event,
+        attendedAt: ci?.attendedAt ?? event.startsAt,
+        gpsVerified: ci?.gpsVerified ?? false,
+        connectionsCount: lbConnCountByEvent.get(event.id) ?? ci?.networkedCount ?? 0,
+        postsCount: postsCountByEvent.get(event.id) ?? 0,
+      };
+    });
 }
 
 // ============================================================================

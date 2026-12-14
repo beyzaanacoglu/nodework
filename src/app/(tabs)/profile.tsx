@@ -1,12 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { useRouter } from 'expo-router';
 import * as ImagePicker from 'expo-image-picker';
 import * as Haptics from 'expo-haptics';
 import {
+  Archive,
+  ArrowRight,
+  Calendar,
   Camera,
   LogOut,
   Mail,
+  MapPin,
   Palette,
   Phone,
   Radio,
@@ -23,19 +28,24 @@ import {
 } from '../../components/ui';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useEventArena } from '../../hooks/useEventArena';
+import { useEventArenaStore } from '../../store/useEventArenaStore';
 import { useThemeStore } from '../../store/useThemeStore';
 import { useActiveTheme } from '../../hooks/useActiveTheme';
 import { isSupabaseConfigured } from '../../services/supabase';
 import { isOCRConfigured } from '../../services/ocrService';
 import { ScoreBreakdownSheet, TierProgressionCard } from '../../components/stellar';
+import { formatEventDate } from '../../utils/eventLifecycle';
 
 export default function ProfileScreen() {
+  const router = useRouter();
   const profile = useAuthStore((s) => s.profile);
   const isDemoMode = useAuthStore((s) => s.isDemoMode);
   const updateProfile = useAuthStore((s) => s.updateProfile);
   const uploadAvatar = useAuthStore((s) => s.uploadAvatar);
   const signOut = useAuthStore((s) => s.signOut);
   const { myLeaderboardEntry, myCheckIn } = useEventArena();
+  const pastEvents = useEventArenaStore((s) => s.pastEvents);
+  const refreshPastEvents = useEventArenaStore((s) => s.refreshPastEvents);
 
   const useAdaptiveTierTheme = useThemeStore((s) => s.useAdaptiveTierTheme);
   const toggleAdaptiveTierTheme = useThemeStore((s) => s.toggleAdaptiveTierTheme);
@@ -56,6 +66,11 @@ export default function ProfileScreen() {
     setPhone(profile?.phone ?? '');
     setLinkedinUrl(profile?.linkedinUrl ?? '');
   }, [profile]);
+
+  useEffect(() => {
+    if (isDemoMode || !isSupabaseConfigured() || !profile?.uid) return;
+    refreshPastEvents(profile.uid).catch(() => {});
+  }, [isDemoMode, profile?.uid, refreshPastEvents]);
 
   const handleToggleTheme = () => {
     Haptics.selectionAsync().catch(() => {});
@@ -157,6 +172,80 @@ export default function ProfileScreen() {
             gpsSessionVerified={Boolean(myCheckIn?.gpsVerified)}
             onPressBreakdown={() => setBreakdownOpen(true)}
           />
+
+          {/* Past Events / Orbit Archive Section */}
+          <View style={styles.archiveSection}>
+            <View style={styles.archiveHeader}>
+              <View style={styles.archiveHeaderLeft}>
+                <Archive size={14} color={active.primaryAccent} />
+                <Text style={typography.telemetryLabel}>PAST EVENTS // ORBIT ARCHIVE</Text>
+              </View>
+              <TelemetryBadge
+                label={`${pastEvents.length} ARCHIVED`}
+                tone="neutral"
+              />
+            </View>
+
+            {pastEvents.length === 0 ? (
+              <GlassBlockCard>
+                <View style={{ gap: 4 }}>
+                  <Text style={typography.h3}>No Archived Events Yet</Text>
+                  <Text style={typography.bodyMuted}>
+                    Events you check into will appear here in read-only archive mode once their
+                    event day concludes.
+                  </Text>
+                </View>
+              </GlassBlockCard>
+            ) : (
+              pastEvents.map((item) => (
+                <Pressable
+                  key={item.event.id}
+                  onPress={() => {
+                    Haptics.selectionAsync().catch(() => {});
+                    router.push(`/event-archive/${item.event.id}`);
+                  }}
+                >
+                  <GlassBlockCard>
+                    <View style={styles.pastCardInner}>
+                      <View style={styles.pastTopRow}>
+                        <TelemetryBadge
+                          label={formatEventDate(item.event.endsAt)}
+                          tone="neutral"
+                          icon={<Calendar size={10} color={active.steelSlate} />}
+                        />
+                        <TelemetryBadge label={item.event.code} tone="neutral" />
+                      </View>
+
+                      <Text style={typography.h3} numberOfLines={2}>
+                        {item.event.name}
+                      </Text>
+
+                      <View style={styles.pastMetaRow}>
+                        <MapPin size={11} color={active.steelSlate} />
+                        <Text style={typography.telemetryMeta} numberOfLines={1}>
+                          {item.event.venueName}
+                        </Text>
+                      </View>
+
+                      <View style={styles.pastFooter}>
+                        <Text style={typography.telemetryMeta}>
+                          {item.connectionsCount} NODES · {item.postsCount} POSTS
+                        </Text>
+                        <View style={styles.archiveLinkRow}>
+                          <Text
+                            style={[styles.archiveLinkText, { color: active.primaryAccent }]}
+                          >
+                            View Feed Archive
+                          </Text>
+                          <ArrowRight size={12} color={active.primaryAccent} />
+                        </View>
+                      </View>
+                    </View>
+                  </GlassBlockCard>
+                </Pressable>
+              ))
+            )}
+          </View>
 
           {/* Secondary 3D Glass-Block Contact & Verified Payload Card */}
           <GlassBlockCard>
@@ -297,4 +386,47 @@ const styles = StyleSheet.create({
     borderTopColor: colors.borderPearlescent,
   },
   diagRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  archiveSection: { gap: spacing.sm },
+  archiveHeader: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 2,
+  },
+  archiveHeaderLeft: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  pastCardInner: { gap: spacing.xs },
+  pastTopRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.xs,
+  },
+  pastMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 5,
+  },
+  pastFooter: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    marginTop: spacing.xs,
+    paddingTop: spacing.sm,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderPearlescent,
+  },
+  archiveLinkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+  },
+  archiveLinkText: {
+    fontFamily: fonts.mono,
+    fontSize: 11,
+    letterSpacing: 0.4,
+  },
 });

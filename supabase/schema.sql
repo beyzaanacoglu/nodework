@@ -192,9 +192,10 @@ create table if not exists public.event_scored_hashes (
   primary key (event_id, user_id, target_hash)
 );
 
--- 9. ORBIT FEED (LinkedIn-Style Social Updates & Photo Sharing)
+-- 9. ORBIT FEED (Event-Scoped, Attendee-Exclusive Live Updates & Read-Only Archive)
 create table if not exists public.feed_posts (
   id uuid primary key default gen_random_uuid(),
+  event_id uuid not null references public.events(id) on delete cascade,
   author_uid uuid not null references public.profiles(uid) on delete cascade,
   author_name text not null,
   author_title text default '',
@@ -207,6 +208,7 @@ create table if not exists public.feed_posts (
   comments_count integer not null default 0,
   created_at bigint not null default (extract(epoch from now()) * 1000)::bigint
 );
+create index if not exists idx_feed_posts_event on public.feed_posts(event_id, created_at desc);
 
 create table if not exists public.feed_resonates (
   post_id uuid not null references public.feed_posts(id) on delete cascade,
@@ -285,12 +287,62 @@ create policy "event_verified_cards_all" on public.event_verified_cards for all 
 create policy "event_scored_hashes_all" on public.event_scored_hashes for all to authenticated
   using (auth.uid() = user_id) with check (auth.uid() = user_id);
 
--- Orbit Feed
-create policy "feed_posts_select" on public.feed_posts for select to authenticated using (true);
-create policy "feed_posts_insert" on public.feed_posts for insert to authenticated with check (auth.uid() = author_uid);
-create policy "feed_posts_update" on public.feed_posts for update to authenticated using (true);
+-- Orbit Feed (Attendee-Only Visibility & Time-Bound Event Day Posting Lock)
+create policy "feed_posts_select" on public.feed_posts for select to authenticated
+  using (
+    exists (
+      select 1 from public.event_checkins ec
+      where ec.event_id = feed_posts.event_id
+        and ec.uid = auth.uid()
+    )
+  );
+create policy "feed_posts_insert" on public.feed_posts for insert to authenticated
+  with check (
+    auth.uid() = author_uid
+    and exists (
+      select 1 from public.event_checkins ec
+      where ec.event_id = feed_posts.event_id
+        and ec.uid = auth.uid()
+    )
+    and exists (
+      select 1 from public.events e
+      where e.id = feed_posts.event_id
+        and now() <= (
+          date_trunc('day', to_timestamp(greatest(e.starts_at, e.ends_at) / 1000.0))
+          + interval '1 day'
+          - interval '1 second'
+        )
+    )
+  );
+create policy "feed_posts_update" on public.feed_posts for update to authenticated
+  using (
+    exists (
+      select 1 from public.event_checkins ec
+      where ec.event_id = feed_posts.event_id
+        and ec.uid = auth.uid()
+    )
+  );
 create policy "feed_resonates_all" on public.feed_resonates for all to authenticated
-  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+  using (
+    auth.uid() = user_id
+    and exists (
+      select 1
+      from public.feed_posts fp
+      join public.event_checkins ec on ec.event_id = fp.event_id
+      where fp.id = feed_resonates.post_id
+        and ec.uid = auth.uid()
+    )
+  )
+  with check (
+    auth.uid() = user_id
+    and exists (
+      select 1
+      from public.feed_posts fp
+      join public.event_checkins ec on ec.event_id = fp.event_id
+      where fp.id = feed_resonates.post_id
+        and ec.uid = auth.uid()
+    )
+  );
 
 -- Direct Messages: ONLY the two participants of the connection can read/send
 create policy "dm_select" on public.direct_messages for select to authenticated
