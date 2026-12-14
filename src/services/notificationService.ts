@@ -1,7 +1,7 @@
 import * as Linking from 'expo-linking';
 import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
-import { isSupabaseConfigured, supabase } from './supabase';
+import { createRealtimeChannelName, isSupabaseConfigured, supabase } from './supabase';
 import { FocusNode, FollowUpReminder, ReminderType } from '../types/models';
 
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
@@ -250,7 +250,7 @@ export function subscribeToReminders(
   load();
 
   const channel = supabase
-    .channel(`reminders-${uid}`)
+    .channel(createRealtimeChannelName(`reminders-${uid}`))
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'reminders', filter: `user_id=eq.${uid}` },

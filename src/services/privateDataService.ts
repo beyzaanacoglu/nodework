@@ -1,5 +1,5 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { isSupabaseConfigured, supabase } from './supabase';
+import { createRealtimeChannelName, isSupabaseConfigured, supabase } from './supabase';
 import {
   AudioMemo,
   Connection,
@@ -115,7 +115,7 @@ export function subscribeToPrivateData(
   load();
 
   const channel = supabase
-    .channel(`private-note-${uid}-${connectionId}`)
+    .channel(createRealtimeChannelName(`private-note-${uid}-${connectionId}`))
     .on(
       'postgres_changes',
       {

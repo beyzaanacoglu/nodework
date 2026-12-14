@@ -1,4 +1,4 @@
-import { isSupabaseConfigured, supabase } from './supabase';
+import { createRealtimeChannelName, isSupabaseConfigured, supabase } from './supabase';
 import { uploadFileToStorage } from './storageHelper';
 import { StellarTierId } from '../constants/stellarTiers';
 import { EventFeedPost, NodeworkEvent, UserProfile } from '../types/models';
@@ -183,7 +183,7 @@ export function subscribeToEventFeedPosts(
   load();
 
   const channel = supabase
-    .channel(`orbit-feed-${eventId}`)
+    .channel(createRealtimeChannelName(`orbit-feed-${eventId}`))
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'feed_posts', filter: `event_id=eq.${eventId}` },

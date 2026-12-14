@@ -1,4 +1,4 @@
-import { isSupabaseConfigured, supabase } from './supabase';
+import { createRealtimeChannelName, isSupabaseConfigured, supabase } from './supabase';
 import { captureCurrentLocationTag } from './locationService';
 import {
   ConstellationTier,
@@ -91,28 +91,94 @@ export { buildEventContactHash, calculateNetworkScore };
 
 export function classifySeniority(title?: string): SeniorityLevel {
   if (!title || !title.trim()) return 'peer';
-  const normalized = title.toLowerCase();
+  const normalized = title.normalize('NFC').toLocaleLowerCase('tr-TR');
+
+  const hasKeyword = (keywords: string[]) =>
+    keywords.some((kw) => {
+      const escaped = kw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      return new RegExp(`(^|[^\\p{L}\\p{N}])${escaped}(?=$|[^\\p{L}\\p{N}])`, 'iu').test(
+        normalized
+      );
+    });
 
   if (
-    /\b(ceo|cto|cfo|coo|cmo|cio|cpo|cso|founder|co-founder|cofounder|chief|president|chairman|kurucu|genel müdür|genel mudur|yönetim kurulu|yonetim kurulu|partner)\b/i.test(
-      normalized
-    )
+    hasKeyword([
+      'ceo',
+      'cto',
+      'cfo',
+      'coo',
+      'cmo',
+      'cio',
+      'cpo',
+      'cso',
+      'founder',
+      'co-founder',
+      'cofounder',
+      'chief',
+      'president',
+      'chairman',
+      'kurucu',
+      'genel müdür',
+      'genel mudur',
+      'yönetim kurulu',
+      'yonetim kurulu',
+      'partner',
+    ])
   ) {
     return 'c_level';
   }
 
   if (
-    /\b(vp|vice president|director|head of|manager|lead|principal|prof\.?|professor|dr\.?|dean|direktör|direktor|müdür|mudur|yönetici|yonetici|lider)\b/i.test(
-      normalized
-    )
+    hasKeyword([
+      'vp',
+      'vice president',
+      'director',
+      'head of',
+      'manager',
+      'lead',
+      'principal',
+      'prof',
+      'professor',
+      'dr',
+      'dean',
+      'direktör',
+      'direktor',
+      'müdür',
+      'mudur',
+      'yönetici',
+      'yonetici',
+      'lider',
+    ])
   ) {
     return 'leadership';
   }
 
   if (
-    /\b(senior|sr\.?|staff|architect|engineer|developer|designer|scientist|specialist|consultant|analyst|mühendis|muhendis|tasarımcı|tasarimci|uzman|danışman|danisman)\b/i.test(
-      normalized
-    )
+    hasKeyword([
+      'senior',
+      'sr',
+      'staff',
+      'architect',
+      'engineer',
+      'developer',
+      'designer',
+      'scientist',
+      'specialist',
+      'consultant',
+      'analyst',
+      'mühendis',
+      'muhendis',
+      'mühendisi',
+      'tasarımcı',
+      'tasarimci',
+      'uzman',
+      'uzmanı',
+      'danışman',
+      'danisman',
+      'danışmanı',
+      'geliştirici',
+      'gelistirici',
+    ])
   ) {
     return 'senior';
   }
@@ -153,7 +219,15 @@ export function buildCardDedupeHash(input: {
 }
 
 function generateEventCode(name: string): string {
-  const prefix = name
+  const transliterated = name
+    .normalize('NFC')
+    .replace(/[çÇ]/g, 'C')
+    .replace(/[ğĞ]/g, 'G')
+    .replace(/[ıİ]/g, 'I')
+    .replace(/[öÖ]/g, 'O')
+    .replace(/[şŞ]/g, 'S')
+    .replace(/[üÜ]/g, 'U');
+  const prefix = transliterated
     .replace(/[^a-zA-Z0-9]/g, '')
     .toUpperCase()
     .slice(0, 6);
@@ -963,7 +1037,7 @@ export function subscribeToEventRoom(
   load().catch(() => {});
 
   const channel = supabase
-    .channel(`event-room-${eventId}`)
+    .channel(createRealtimeChannelName(`event-room-${eventId}`))
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'event_leaderboard', filter: `event_id=eq.${eventId}` },
@@ -1024,7 +1098,7 @@ export function subscribeToScannedContacts(
   load();
 
   const channel = supabase
-    .channel(`scanned-contacts-${uid}`)
+    .channel(createRealtimeChannelName(`scanned-contacts-${uid}`))
     .on(
       'postgres_changes',
       { event: '*', schema: 'public', table: 'scanned_contacts', filter: `user_id=eq.${uid}` },

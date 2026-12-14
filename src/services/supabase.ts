@@ -24,6 +24,18 @@ export const isBackendConfigured = isSupabaseConfigured;
 
 const configured = isSupabaseConfigured();
 
+let channelCounter = 0;
+
+/**
+ * Generates a unique Realtime channel topic per subscription instance so
+ * multiple mounted tabs or React StrictMode double-effects never reuse an
+ * already-subscribed Supabase RealtimeChannel.
+ */
+export function createRealtimeChannelName(base: string): string {
+  channelCounter += 1;
+  return `${base}-${Date.now().toString(36)}-${channelCounter}`;
+}
+
 export const supabase: SupabaseClient = (
   configured
     ? createClient(supabaseUrl, supabaseAnonKey, {

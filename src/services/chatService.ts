@@ -1,4 +1,4 @@
-import { isSupabaseConfigured, supabase } from './supabase';
+import { createRealtimeChannelName, isSupabaseConfigured, supabase } from './supabase';
 import { uploadFileToStorage } from './storageHelper';
 
 export interface VerifiedContactPayload {
@@ -98,7 +98,7 @@ export function subscribeToDirectMessages(
   load();
 
   const channel = supabase
-    .channel(`dm-${connectionId}`)
+    .channel(createRealtimeChannelName(`dm-${connectionId}`))
     .on(
       'postgres_changes',
       {

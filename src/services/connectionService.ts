@@ -1,7 +1,8 @@
-import { isSupabaseConfigured, supabase } from './supabase';
+import { createRealtimeChannelName, isSupabaseConfigured, supabase } from './supabase';
 import { uploadFileToStorage } from './storageHelper';
 import { mapProfileRow } from './authService';
 import {
+  ConnectedVia,
   Connection,
   FocusNode,
   HandshakeMethod,
@@ -23,6 +24,11 @@ interface ConnectionRow {
   last_interaction_at: number;
   meeting_location?: LocationTag | null;
   meeting_context?: string | null;
+  met_at_event_id?: string | null;
+  met_at_event_title?: string | null;
+  connected_via?: ConnectedVia | null;
+  connected_source_label?: string | null;
+  connected_at?: number | null;
   shared_photos?: Record<string, SharedPhoto>;
   shared_tags?: string[];
   timeline?: Record<string, TimelineEvent>;
@@ -38,10 +44,55 @@ function mapConnectionRow(row: ConnectionRow): Connection {
     lastInteractionAt: Number(row.last_interaction_at),
     meetingLocation: row.meeting_location ?? undefined,
     meetingContext: row.meeting_context ?? undefined,
+    metAtEventId: row.met_at_event_id ?? undefined,
+    metAtEventTitle: row.met_at_event_title ?? undefined,
+    connectedVia: row.connected_via ?? undefined,
+    connectedSourceLabel: row.connected_source_label ?? undefined,
+    connectedAt: row.connected_at ? Number(row.connected_at) : Number(row.created_at),
     sharedPhotos: row.shared_photos ?? {},
     sharedTags: row.shared_tags ?? [],
     timeline: row.timeline ?? {},
   };
+}
+
+/**
+ * Establishes a verified mutual connection directly from a Nodework Peer QR scan
+ * with meeting provenance metadata and high initial warmth (85%+).
+ */
+export async function createVerifiedQrConnection(params: {
+  currentUid: string;
+  peerUid: string;
+  eventId?: string;
+  eventTitle?: string;
+  connectedVia?: ConnectedVia;
+  sourceLabel?: string;
+}): Promise<string> {
+  if (!isSupabaseConfigured() || !supabase) {
+    throw new Error('Supabase is not configured.');
+  }
+
+  const [a, b] = [params.currentUid, params.peerUid].sort();
+  const connectionId = `${a}_${b}`;
+  const now = Date.now();
+
+  const { error } = await supabase.from('connections').upsert({
+    id: connectionId,
+    participant_a: a,
+    participant_b: b,
+    handshake_method: 'qr',
+    created_at: now,
+    last_interaction_at: now,
+    meeting_context: params.eventTitle || 'Verified QR Handshake',
+    met_at_event_id: params.eventId ?? null,
+    met_at_event_title: params.eventTitle ?? null,
+    connected_via: params.connectedVia ?? 'qr_scan',
+    connected_source_label: params.sourceLabel ?? 'QR SCAN',
+    connected_at: now,
+    shared_tags: params.eventTitle ? [params.eventTitle, 'QR Verified'] : ['QR Verified'],
+  });
+
+  if (error) throw new Error(error.message);
+  return connectionId;
 }
 
 /**
@@ -184,7 +235,7 @@ export function subscribeToUserConnections(
   reload();
 
   const channel = supabase
-    .channel(`user-connections-${uid}`)
+    .channel(createRealtimeChannelName(`user-connections-${uid}`))
     .on('postgres_changes', { event: '*', schema: 'public', table: 'connections' }, reload)
     .on(
       'postgres_changes',

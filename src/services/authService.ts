@@ -52,7 +52,7 @@ export async function signUp(payload: SignUpPayload): Promise<UserProfile> {
     password: payload.password,
     options: {
       data: {
-        display_name: payload.displayName.trim(),
+        display_name: payload.displayName.normalize('NFC').trim(),
       },
     },
   });
@@ -65,13 +65,13 @@ export async function signUp(payload: SignUpPayload): Promise<UserProfile> {
   const row: ProfileRow = {
     uid: data.user.id,
     email: payload.email.trim().toLowerCase(),
-    display_name: payload.displayName.trim(),
+    display_name: payload.displayName.normalize('NFC').trim(),
     photo_url: '',
-    title: payload.title?.trim() || '',
-    company: payload.company?.trim() || '',
+    title: payload.title?.normalize('NFC').trim() || '',
+    company: payload.company?.normalize('NFC').trim() || '',
     bio: '',
     phone: '',
-    linkedin_url: payload.linkedinUrl?.trim() || '',
+    linkedin_url: payload.linkedinUrl?.normalize('NFC').trim() || '',
     created_at: now,
     updated_at: now,
   };
@@ -131,13 +131,13 @@ export async function updateUserProfile(
   if (!isSupabaseConfigured() || !supabase) return;
 
   const patch: Record<string, unknown> = { updated_at: Date.now() };
-  if (updates.displayName !== undefined) patch.display_name = updates.displayName;
+  if (updates.displayName !== undefined) patch.display_name = updates.displayName.normalize('NFC').trim();
   if (updates.photoUrl !== undefined) patch.photo_url = updates.photoUrl;
-  if (updates.title !== undefined) patch.title = updates.title;
-  if (updates.company !== undefined) patch.company = updates.company;
-  if (updates.bio !== undefined) patch.bio = updates.bio;
-  if (updates.phone !== undefined) patch.phone = updates.phone;
-  if (updates.linkedinUrl !== undefined) patch.linkedin_url = updates.linkedinUrl;
+  if (updates.title !== undefined) patch.title = updates.title.normalize('NFC').trim();
+  if (updates.company !== undefined) patch.company = updates.company.normalize('NFC').trim();
+  if (updates.bio !== undefined) patch.bio = updates.bio.normalize('NFC').trim();
+  if (updates.phone !== undefined) patch.phone = updates.phone.normalize('NFC').trim();
+  if (updates.linkedinUrl !== undefined) patch.linkedin_url = updates.linkedinUrl.normalize('NFC').trim();
 
   const { error } = await supabase.from('profiles').update(patch).eq('uid', uid);
   if (error) throw new Error(error.message);

@@ -1,4 +1,4 @@
-import { isSupabaseConfigured, supabase } from './supabase';
+import { createRealtimeChannelName, isSupabaseConfigured, supabase } from './supabase';
 import { captureCurrentLocationTag } from './locationService';
 import {
   HandshakeMethod,
@@ -333,7 +333,7 @@ export function subscribeToHandshakeSession(
   load();
 
   const channel = supabase
-    .channel(`handshake-${sessionId}`)
+    .channel(createRealtimeChannelName(`handshake-${sessionId}`))
     .on(
       'postgres_changes',
       {
