@@ -249,11 +249,12 @@ export function EventFeedView({
 
   return (
     <CosmosBackdrop>
-      <SafeAreaView style={styles.safe} edges={['top']}>
+      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
         <ScrollView
           contentContainerStyle={[
             styles.scroll,
             {
+              paddingTop: layout.topHeaderPadding,
               paddingHorizontal: layout.horizontalPadding,
               paddingBottom: showBackButton
                 ? layout.screenScrollBottomPadding
@@ -277,13 +278,18 @@ export function EventFeedView({
                   <ArrowLeft size={16} color={colors.textPrimary} />
                 </Pressable>
               ) : null}
-              <View style={{ flex: 1 }}>
-                <Text style={typography.telemetryLabel}>
+              <View style={{ flex: 1, minWidth: 0 }}>
+                <Text style={typography.telemetryLabel} numberOfLines={1}>
                   {effectiveArchived
                     ? 'ORBIT ARCHIVE // READ-ONLY FEED'
                     : 'EVENT FEED // ATTENDEE ORBIT'}
                 </Text>
-                <Text style={typography.h1} numberOfLines={1}>
+                <Text
+                  style={[typography.h1, { fontSize: layout.h1FontSize }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                >
                   {effectiveArchived ? 'Event Archive' : 'Orbit Feed'}
                 </Text>
               </View>

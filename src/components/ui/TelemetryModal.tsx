@@ -65,9 +65,18 @@ export function TelemetryModal({
             keyboardShouldPersistTaps="handled"
           >
             <View style={styles.header}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text style={typography.h2}>{title}</Text>
-                {subtitle ? <Text style={typography.telemetryLabel}>{subtitle}</Text> : null}
+              <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                  style={typography.h2}
+                >
+                  {title}
+                </Text>
+                {subtitle ? (
+                  <Text style={[typography.telemetryLabel, { flexShrink: 1 }]}>{subtitle}</Text>
+                ) : null}
               </View>
               <Pressable onPress={onClose} style={styles.closeBtn}>
                 <X size={16} color={colors.textSecondary} />

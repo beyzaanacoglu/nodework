@@ -55,12 +55,15 @@ const styles = StyleSheet.create({
     borderRadius: radii.xs,
     borderWidth: glass.borderWidth,
     alignSelf: 'flex-start',
+    maxWidth: '100%',
+    flexShrink: 1,
   },
   text: {
     fontFamily: fonts.mono,
     fontSize: 10,
-    letterSpacing: 0.9,
+    letterSpacing: 0.8,
     textTransform: 'uppercase',
     fontVariant: ['tabular-nums'],
+    flexShrink: 1,
   },
 });

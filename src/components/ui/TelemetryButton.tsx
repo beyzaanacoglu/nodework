@@ -89,7 +89,14 @@ export function TelemetryButton({
       ) : (
         <View style={styles.row}>
           {icon}
-          <Text style={[styles.label, { color: textColor, fontSize }]}>{label}</Text>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
+            style={[styles.label, { color: textColor, fontSize }]}
+          >
+            {label}
+          </Text>
         </View>
       )}
     </Pressable>
@@ -107,12 +114,14 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: spacing.sm,
+    gap: spacing.xs + 2,
+    maxWidth: '100%',
   },
   label: {
     fontFamily: fonts.mono,
-    letterSpacing: 1.0,
+    letterSpacing: 0.9,
     textTransform: 'uppercase',
     fontVariant: ['tabular-nums'],
+    flexShrink: 1,
   },
 });
