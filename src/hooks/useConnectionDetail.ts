@@ -18,7 +18,6 @@ import {
   updateConnectionPriority,
   updatePrivateTags,
 } from '../services/privateDataService';
-import { deletePrivateAudioMemo } from '../services/audioService';
 import { openLinkedInProfile, scheduleFollowUpReminder } from '../services/notificationService';
 import { useAuthStore } from '../store/useAuthStore';
 import { useNetworkStore } from '../store/useNetworkStore';
@@ -28,7 +27,6 @@ import {
   ORGANIC_WARMTH_DELTAS,
 } from '../utils/warmthAndPoints';
 import {
-  AudioMemo,
   ConnectionPriority,
   FocusNode,
   InspirationQuote,
@@ -132,10 +130,6 @@ export function useConnectionDetail(connectionId: string | null) {
         ...(base.inspirationQuotes ?? {}),
         ...(local.inspirationQuotes ?? {}),
       },
-      audioMemos: {
-        ...(base.audioMemos ?? {}),
-        ...(local.audioMemos ?? {}),
-      },
       privateTimeline: {
         ...(base.privateTimeline ?? {}),
         ...(local.privateTimeline ?? {}),
@@ -170,11 +164,6 @@ export function useConnectionDetail(connectionId: string | null) {
 
   const quotes = useMemo(() => {
     const map = effectivePrivateData?.inspirationQuotes ?? {};
-    return Object.values(map).sort((a, b) => b.createdAt - a.createdAt);
-  }, [effectivePrivateData]);
-
-  const audioMemos = useMemo(() => {
-    const map = effectivePrivateData?.audioMemos ?? {};
     return Object.values(map).sort((a, b) => b.createdAt - a.createdAt);
   }, [effectivePrivateData]);
 
@@ -305,55 +294,6 @@ export function useConnectionDetail(connectionId: string | null) {
       if (!uid || !connectionId) return;
       if (!isLocalOnlyConnection) {
         await deleteInspirationQuote(uid, connectionId, quoteId);
-      }
-    },
-    [uid, connectionId, isLocalOnlyConnection]
-  );
-
-  const addLocalAudioMemo = useCallback(
-    async (durationMs: number, label = 'Quick voice memo') => {
-      if (!connectionId || !node) return;
-      const now = Date.now();
-      const memo: AudioMemo = {
-        id: `memo_${now}`,
-        connectionId,
-        durationMs: Math.max(1000, durationMs),
-        label,
-        createdAt: now,
-      };
-
-      const nextPrivate: PrivateNoteData = {
-        ...(effectivePrivateData ?? {
-          connectionId,
-          personalNotes: '',
-          priority: 'normal',
-          updatedAt: now,
-        }),
-        audioMemos: {
-          ...(effectivePrivateData?.audioMemos ?? {}),
-          [memo.id]: memo,
-        },
-        updatedAt: now,
-      };
-
-      await persistLocalNodeMutation(
-        { ...node, privateData: nextPrivate },
-        {
-          sharedTimeline: localPatch?.sharedTimeline ?? {},
-          privateData: nextPrivate,
-          isPinnedToFocus: localPatch?.isPinnedToFocus,
-        }
-      );
-      return memo;
-    },
-    [connectionId, node, effectivePrivateData, localPatch, persistLocalNodeMutation]
-  );
-
-  const removeAudioMemo = useCallback(
-    async (memo: AudioMemo) => {
-      if (!uid || !connectionId) return;
-      if (!isLocalOnlyConnection) {
-        await deletePrivateAudioMemo(uid, connectionId, memo);
       }
     },
     [uid, connectionId, isLocalOnlyConnection]
@@ -565,12 +505,9 @@ export function useConnectionDetail(connectionId: string | null) {
     mergedTimeline,
     sharedPhotos,
     quotes,
-    audioMemos,
     saveNotes,
     addQuote,
     removeQuote,
-    addLocalAudioMemo,
-    removeAudioMemo,
     addTimelineEntry,
     uploadPhoto,
     setSharedTags,

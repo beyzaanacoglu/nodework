@@ -220,15 +220,6 @@ export const DEMO_FOCUS_NODES: FocusNode[] = PEERS.map((p, idx) => {
           createdAt: lastAt,
         },
       },
-      audioMemos: {
-        m1: {
-          id: 'm1',
-          connectionId: connId,
-          durationMs: 12_400,
-          label: 'Post-meeting voice impression',
-          createdAt: lastAt,
-        },
-      },
       updatedAt: lastAt,
     },
   };

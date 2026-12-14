@@ -13,7 +13,6 @@
       "bundleIdentifier": "com.nodework.app",
       "infoPlist": {
         "NSCameraUsageDescription": "Nodework uses the camera to scan QR codes, capture mutual photos, and read business cards or name badges.",
-        "NSMicrophoneUsageDescription": "Nodework uses the microphone to record quick 10-15 second private voice memos for your connections.",
         "NSLocationWhenInUseUsageDescription": "Nodework uses your location to automatically tag where you met a new connection.",
         "NSPhotoLibraryUsageDescription": "Nodework accesses your photo library so you can choose a profile photo, shared meeting photos, or business card images."
       }
@@ -29,21 +28,9 @@
       "predictiveBackGestureEnabled": false,
       "permissions": [
         "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.POST_NOTIFICATIONS",
-        "android.permission.MODIFY_AUDIO_SETTINGS",
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK",
-        "android.permission.CAMERA",
-        "android.permission.RECORD_AUDIO",
-        "android.permission.ACCESS_FINE_LOCATION",
-        "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.POST_NOTIFICATIONS",
-        "android.permission.MODIFY_AUDIO_SETTINGS",
-        "android.permission.FOREGROUND_SERVICE",
-        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+        "android.permission.POST_NOTIFICATIONS"
       ]
     },
     "web": {
@@ -55,12 +42,6 @@
         "expo-camera",
         {
           "cameraPermission": "Allow Nodework to access your camera for QR handshakes, shared photos, and business card scanning."
-        }
-      ],
-      [
-        "expo-audio",
-        {
-          "microphonePermission": "Allow Nodework to access your microphone for quick private voice memos."
         }
       ],
       [

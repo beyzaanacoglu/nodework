@@ -54,12 +54,6 @@ export const DEPTH_BONUSES = {
     description: 'Capturing a mutual photo together at the event',
     points: 15,
   },
-  audioMemo: {
-    key: 'audio' as const,
-    label: 'Audio Memo Recorded',
-    description: 'Leaving a quick voice note summarizing what you discussed',
-    points: 10,
-  },
   personalNote: {
     key: 'note' as const,
     label: 'Personal Note / Insight',
@@ -72,7 +66,6 @@ export interface EncounterScoreInput {
   seniority: SeniorityLevel;
   basePoints?: number; // Defaults to BASE_CONTACT_POINTS (10)
   hasSharedPhoto?: boolean;
-  hasAudioMemo?: boolean;
   hasPersonalNote?: boolean;
   alreadyScoredInEvent?: boolean; // Anti-spam Hash Re-Scan Lock / Single Encounter Cap
 }
@@ -89,7 +82,7 @@ export interface EncounterScoreResult {
 
 /**
  * Computes transparent encounter points separating Network Reach from Relationship Depth.
- * Example: Student + CTO + Photo + Audio = (10 × 3.0) + 15 + 10 = 55 PTS
+ * Example: Student + CTO + Photo + Note = (10 × 3.0) + 15 + 5 = 50 PTS
  */
 export function calculateNetworkScore(input: EncounterScoreInput): EncounterScoreResult {
   const role = ROLE_MULTIPLIERS[input.seniority];
@@ -110,7 +103,6 @@ export function calculateNetworkScore(input: EncounterScoreInput): EncounterScor
   const reachPoints = Math.round(basePoints * role.multiplier);
   const bonusParts: number[] = [];
   if (input.hasSharedPhoto) bonusParts.push(DEPTH_BONUSES.sharedPhoto.points);
-  if (input.hasAudioMemo) bonusParts.push(DEPTH_BONUSES.audioMemo.points);
   if (input.hasPersonalNote) bonusParts.push(DEPTH_BONUSES.personalNote.points);
 
   const depthBonus = bonusParts.reduce((sum, p) => sum + p, 0);

@@ -4,7 +4,6 @@ export * from './handshakeService';
 export * from './connectionService';
 export * from './privateDataService';
 export * from './locationService';
-export * from './audioService';
 export * from './ocrService';
 export * from './notificationService';
 export * from './storageHelper';

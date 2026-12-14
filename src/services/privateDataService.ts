@@ -1,7 +1,6 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createRealtimeChannelName, isSupabaseConfigured, supabase } from './supabase';
 import {
-  AudioMemo,
   Connection,
   ConnectionPriority,
   InspirationQuote,
@@ -20,7 +19,6 @@ function createEmptyPrivateData(connectionId: string): PrivateNoteData {
     connectionId,
     personalNotes: '',
     inspirationQuotes: {},
-    audioMemos: {},
     privateTags: [],
     privateTimeline: {},
     priority: 'normal',
@@ -33,7 +31,6 @@ interface PrivateNoteRow {
   connection_id: string;
   personal_notes: string;
   inspiration_quotes: Record<string, InspirationQuote>;
-  audio_memos: Record<string, AudioMemo>;
   private_tags: string[];
   private_timeline: Record<string, TimelineEvent>;
   priority: ConnectionPriority;
@@ -45,7 +42,6 @@ function mapRow(row: PrivateNoteRow): PrivateNoteData {
     connectionId: row.connection_id,
     personalNotes: row.personal_notes ?? '',
     inspirationQuotes: row.inspiration_quotes ?? {},
-    audioMemos: row.audio_memos ?? {},
     privateTags: row.private_tags ?? [],
     privateTimeline: row.private_timeline ?? {},
     priority: row.priority ?? 'normal',
@@ -64,7 +60,6 @@ async function upsertPrivateData(uid: string, data: PrivateNoteData): Promise<vo
     connection_id: data.connectionId,
     personal_notes: data.personalNotes,
     inspiration_quotes: data.inspirationQuotes ?? {},
-    audio_memos: data.audioMemos ?? {},
     private_tags: data.privateTags ?? [],
     private_timeline: data.privateTimeline ?? {},
     priority: data.priority ?? 'normal',
@@ -172,30 +167,6 @@ export async function deleteInspirationQuote(
   const nextQuotes = { ...(current.inspirationQuotes ?? {}) };
   delete nextQuotes[quoteId];
   await upsertPrivateData(uid, { ...current, inspirationQuotes: nextQuotes, updatedAt: Date.now() });
-}
-
-export async function saveAudioMemoMetadata(
-  uid: string,
-  connectionId: string,
-  memo: AudioMemo
-): Promise<void> {
-  const current = await getPrivateData(uid, connectionId);
-  await upsertPrivateData(uid, {
-    ...current,
-    audioMemos: { ...(current.audioMemos ?? {}), [memo.id]: memo },
-    updatedAt: Date.now(),
-  });
-}
-
-export async function deleteAudioMemoMetadata(
-  uid: string,
-  connectionId: string,
-  memoId: string
-): Promise<void> {
-  const current = await getPrivateData(uid, connectionId);
-  const nextMemos = { ...(current.audioMemos ?? {}) };
-  delete nextMemos[memoId];
-  await upsertPrivateData(uid, { ...current, audioMemos: nextMemos, updatedAt: Date.now() });
 }
 
 export async function addPrivateTimelineEvent(

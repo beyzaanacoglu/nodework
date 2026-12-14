@@ -56,7 +56,6 @@ export interface TimelineEvent {
   date: number; // Unix timestamp (ms)
   locationName?: string;
   photoUrl?: string;
-  audioMemoId?: string;
   createdBy: string;
   isShared: boolean;
   createdAt: number;
@@ -94,20 +93,6 @@ export interface Connection {
   timeline?: Record<string, TimelineEvent>;
 }
 
-/**
- * PRIVATE AUDIO MEMO — stored in Storage under `/users/{uid}/audio_memos/{connectionId}/`
- * Metadata lives inside the owner's private_notes node.
- */
-export interface AudioMemo {
-  id: string;
-  connectionId: string;
-  storageUrl?: string;
-  localUri?: string;
-  durationMs: number;
-  label?: string;
-  createdAt: number;
-}
-
 export interface InspirationQuote {
   id: string;
   text: string;
@@ -125,7 +110,6 @@ export interface PrivateNoteData {
   connectionId: string;
   personalNotes: string;
   inspirationQuotes?: Record<string, InspirationQuote>;
-  audioMemos?: Record<string, AudioMemo>;
   privateTags?: string[];
   privateTimeline?: Record<string, TimelineEvent>;
   priority: ConnectionPriority;

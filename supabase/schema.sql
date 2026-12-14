@@ -48,7 +48,6 @@ create table if not exists public.private_notes (
   connection_id text not null references public.connections(id) on delete cascade,
   personal_notes text not null default '',
   inspiration_quotes jsonb not null default '{}'::jsonb,
-  audio_memos jsonb not null default '{}'::jsonb,
   private_tags jsonb not null default '[]'::jsonb,
   private_timeline jsonb not null default '{}'::jsonb,
   priority text not null default 'normal',
@@ -376,8 +375,7 @@ create policy "dm_insert" on public.direct_messages for insert to authenticated
 insert into storage.buckets (id, name, public)
 values
   ('avatars', 'avatars', true),
-  ('shared-photos', 'shared-photos', true),
-  ('private-audio-memos', 'private-audio-memos', false)
+  ('shared-photos', 'shared-photos', true)
 on conflict (id) do nothing;
 
 -- Storage Policies
@@ -387,10 +385,6 @@ create policy "avatars_owner_write" on storage.objects for insert to authenticat
 
 create policy "shared_photos_read" on storage.objects for select to authenticated using (bucket_id = 'shared-photos');
 create policy "shared_photos_write" on storage.objects for insert to authenticated with check (bucket_id = 'shared-photos');
-
-create policy "private_audio_owner_all" on storage.objects for all to authenticated
-  using (bucket_id = 'private-audio-memos' and (storage.foldername(name))[1] = auth.uid()::text)
-  with check (bucket_id = 'private-audio-memos' and (storage.foldername(name))[1] = auth.uid()::text);
 
 -- ============================================================================
 -- ENABLE SUPABASE REALTIME

@@ -157,7 +157,6 @@ async function fetchUserFocusNodes(uid: string): Promise<FocusNode[]> {
     connection_id: string;
     personal_notes: string;
     inspiration_quotes: PrivateNoteData['inspirationQuotes'];
-    audio_memos: PrivateNoteData['audioMemos'];
     private_tags: string[];
     private_timeline: PrivateNoteData['privateTimeline'];
     priority: PrivateNoteData['priority'];
@@ -167,7 +166,6 @@ async function fetchUserFocusNodes(uid: string): Promise<FocusNode[]> {
       connectionId: r.connection_id,
       personalNotes: r.personal_notes ?? '',
       inspirationQuotes: r.inspiration_quotes ?? {},
-      audioMemos: r.audio_memos ?? {},
       privateTags: r.private_tags ?? [],
       privateTimeline: r.private_timeline ?? {},
       priority: r.priority ?? 'normal',

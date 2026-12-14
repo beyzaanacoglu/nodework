@@ -19,14 +19,11 @@ import {
   Lock,
   MapPin,
   MessageSquare,
-  Mic,
   Pin,
-  Play,
   Plus,
   Quote,
   Radio,
   Share2,
-  Square,
 } from 'lucide-react-native';
 import { colors, fonts, radii, spacing, typography } from '../../theme/theme';
 import {
@@ -40,8 +37,6 @@ import {
   TelemetryModal,
 } from '../../components/ui';
 import { useConnectionDetail } from '../../hooks/useConnectionDetail';
-import { useAudioMemoRecorder } from '../../hooks/useAudioMemoRecorder';
-import { useAuthStore } from '../../store/useAuthStore';
 import { useActiveTheme } from '../../hooks/useActiveTheme';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { classifySeniority } from '../../services/eventArenaService';
@@ -99,21 +94,13 @@ function formatTimestamp(ts: number): string {
   return `${datePart} • ${timePart}`;
 }
 
-function formatMs(ms: number): string {
-  const sec = Math.floor(ms / 1000);
-  return `00:${String(sec).padStart(2, '0')}`;
-}
-
 export default function ContactDossierScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
-  const isDemoMode = useAuthStore((s) => s.isDemoMode);
-  const uid = useAuthStore((s) => s.firebaseUser?.id ?? s.profile?.uid ?? null);
   const active = useActiveTheme();
   const layout = useResponsiveLayout();
 
   const detail = useConnectionDetail(id ?? null);
-  const audio = useAudioMemoRecorder();
 
   const [tab, setTab] = useState<DetailTab>('timeline');
   const [notesDraft, setNotesDraft] = useState('');
@@ -193,25 +180,6 @@ export default function ContactDossierScreen() {
       setToastMessage(res?.reward?.toastText ?? 'Interaction Logged to Timeline');
     } finally {
       setSavingTimeline(false);
-    }
-  };
-
-  const handleToggleRecord = async () => {
-    if (audio.isRecording) {
-      const elapsed = audio.elapsedMs;
-      if (isDemoMode || (id && id.startsWith('ext_conn_'))) {
-        await audio.cancelRecording();
-        await detail.addLocalAudioMemo(elapsed || 8000, 'Quick voice memo');
-        Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-        setToastMessage('Voice Memo Saved to Private Vault');
-        return;
-      }
-      if (uid && id) {
-        await audio.stopAndSaveMemo(uid, id, 'Quick voice memo');
-        setToastMessage('Voice Memo Saved to Private Vault');
-      }
-    } else {
-      await audio.startRecording();
     }
   };
 
@@ -451,7 +419,7 @@ export default function ContactDossierScreen() {
             </View>
           ) : null}
 
-          {/* TAB 2: STRICTLY PRIVATE VAULT (Notes + Quotes + 15s Audio Memos) */}
+          {/* TAB 2: STRICTLY PRIVATE VAULT (Personal Notes + Inspiration Quotes) */}
           {tab === 'vault' ? (
             <View style={{ gap: spacing.md }}>
               {/* Personal Notes (Prominent at top of Private Vault) */}
@@ -504,60 +472,6 @@ export default function ContactDossierScreen() {
                     variant="carbon"
                     size="sm"
                   />
-                </View>
-              </GlassBlockCard>
-
-              {/* Quick 15s Voice Memo Recorder */}
-              <GlassBlockCard rimColor={colors.crimsonBorder}>
-                <View style={{ gap: spacing.sm }}>
-                  <View style={styles.rowBetween}>
-                    <View style={styles.inlineRow}>
-                      <Lock size={12} color={colors.accentCrimson} />
-                      <Text style={[typography.telemetryLabel, { color: colors.accentCrimson }]}>
-                        PRIVATE AUDIO MEMOS (MAX 15S)
-                      </Text>
-                    </View>
-                    <Text style={[typography.telemetryValue, { color: colors.accentCrimson }]}>
-                      {formatMs(audio.elapsedMs)} / 00:15
-                    </Text>
-                  </View>
-
-                  <TelemetryButton
-                    label={
-                      audio.isUploading
-                        ? 'UPLOADING ENCRYPTED MEMO...'
-                        : audio.isRecording
-                          ? 'STOP & SAVE VOICE MEMO'
-                          : 'RECORD 15S VOICE MEMO'
-                    }
-                    onPress={handleToggleRecord}
-                    loading={audio.isUploading}
-                    variant="crimson"
-                    icon={
-                      audio.isRecording ? (
-                        <Square size={13} color={colors.accentCrimson} />
-                      ) : (
-                        <Mic size={13} color={colors.accentCrimson} />
-                      )
-                    }
-                  />
-
-                  {detail.audioMemos.map((memo) => (
-                    <View key={memo.id} style={styles.memoRow}>
-                      <Pressable
-                        onPress={() => audio.togglePlayMemo(memo)}
-                        style={styles.playBtn}
-                      >
-                        <Play size={12} color={active.primaryAccent} />
-                      </Pressable>
-                      <View style={{ flex: 1 }}>
-                        <Text style={typography.body}>{memo.label || 'Quick voice memo'}</Text>
-                        <Text style={typography.telemetryMeta}>
-                          {formatMs(memo.durationMs)} · {formatDate(memo.createdAt)}
-                        </Text>
-                      </View>
-                    </View>
-                  ))}
                 </View>
               </GlassBlockCard>
             </View>
@@ -814,26 +728,6 @@ const styles = StyleSheet.create({
   timelineRail: { alignItems: 'center', width: 14 },
   timelineDot: { width: 10, height: 10, borderRadius: 3, marginTop: 14 },
   timelineLine: { width: 1, flex: 1, backgroundColor: colors.borderPearlescent, marginTop: 4 },
-  memoRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.sm,
-    backgroundColor: 'rgba(11, 16, 27, 0.6)',
-    borderWidth: 1,
-    borderColor: colors.borderPearlescent,
-    borderRadius: radii.sm,
-    padding: spacing.sm,
-  },
-  playBtn: {
-    width: 30,
-    height: 30,
-    borderRadius: radii.xs,
-    borderWidth: 1,
-    borderColor: colors.cyanBorder,
-    backgroundColor: colors.cyanGlow,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
   quoteBox: {
     flexDirection: 'row',
     gap: spacing.sm,

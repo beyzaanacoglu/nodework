@@ -42,7 +42,6 @@ export const BASE_POINTS = {
 
 export const DEPTH_BONUS_POINTS = {
   photo: DEPTH_BONUSES.sharedPhoto.points,
-  audio: DEPTH_BONUSES.audioMemo.points,
   note: DEPTH_BONUSES.personalNote.points,
 } as const;
 

@@ -197,7 +197,7 @@ export default function LoginScreen() {
               <Text style={typography.telemetryLabel}>INSTANT PREVIEW // NO KEYS REQUIRED</Text>
               <Text style={typography.h3}>Launch Celestial Demo Console</Text>
               <Text style={typography.bodyMuted}>
-                Explore the live 8-node Focus Network constellation, animated vector lock, Event Arena leaderboard (18 C-Levels), and private voice memos immediately.
+                Explore the live 8-node Focus Network constellation, animated vector lock, Event Arena leaderboard (18 C-Levels), and private vault notes immediately.
               </Text>
               <TelemetryButton
                 label="ENTER DEMO CONSOLE"
