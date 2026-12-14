@@ -113,8 +113,13 @@ export default function FocusNetworkScreen() {
           {/* Top Telemetry Header */}
           <View style={styles.header}>
             <View style={{ flex: 1, minWidth: 0 }}>
-              <Text style={typography.telemetryLabel} numberOfLines={1}>
-                TIER 0{active.tier.tierNumber} • {active.tier.roleTag}
+              <Text
+                style={typography.telemetryLabel}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
+                {active.tier.name.toUpperCase()} • {active.tier.roleTag}
               </Text>
               <Text
                 style={[typography.h1, { fontSize: layout.h1FontSize }]}
@@ -122,13 +127,16 @@ export default function FocusNetworkScreen() {
                 adjustsFontSizeToFit
                 minimumFontScale={0.75}
               >
-                Focus Constellation
+                Your Constellation
               </Text>
             </View>
             <Pressable onPress={() => router.push('/(tabs)/contacts')} style={styles.dirBtn}>
               <Users size={14} color={active.steelSlate} />
-              <Text style={[typography.telemetryLabel, { color: active.steelSlate }]}>
-                INDEX ({allNodes.length})
+              <Text
+                style={[typography.telemetryLabel, { color: active.steelSlate }]}
+                numberOfLines={1}
+              >
+                NODES ({allNodes.length})
               </Text>
             </Pressable>
           </View>
@@ -170,54 +178,87 @@ export default function FocusNetworkScreen() {
               availableHeight={layout.availableViewportHeight}
             />
             <Text style={[typography.telemetryLabel, styles.helperHint]}>
-              DRAG TO ORBIT 360° • TAP ANY PLANET NODE TO LOCK VECTOR
+              DRAG TO ORBIT 360° • TAP ANY NODE TO INSPECT
             </Text>
           </View>
 
           {/* Glass-Block Telemetry Summary Strip */}
           <View style={styles.metricsRow}>
-            <GlassBlockCard style={styles.metricCard}>
-              <Text style={typography.telemetryLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-                ORBIT NODES
-              </Text>
-              <Text
-                style={[typography.h2, styles.tabular, { fontSize: layout.h2FontSize }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.75}
-              >
-                {String(allNodes.length).padStart(2, '0')}
-              </Text>
+            <GlassBlockCard padded={false} style={styles.metricCard}>
+              <View style={styles.metricCardInner}>
+                <Text
+                  style={[
+                    typography.telemetryLabel,
+                    styles.metricLabel,
+                    layout.isCompact && styles.metricLabelCompact,
+                  ]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                >
+                  ORBIT NODES
+                </Text>
+                <Text
+                  style={[typography.h2, styles.tabular, { fontSize: layout.h2FontSize }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                >
+                  {String(allNodes.length).padStart(2, '0')}
+                </Text>
+              </View>
             </GlassBlockCard>
-            <GlassBlockCard style={styles.metricCard}>
-              <Text style={typography.telemetryLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-                AVG WARMTH
-              </Text>
-              <Text
-                style={[
-                  typography.h2,
-                  styles.tabular,
-                  { color: active.primaryAccent, fontSize: layout.h2FontSize },
-                ]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.75}
-              >
-                {avgWarmth}%
-              </Text>
+            <GlassBlockCard padded={false} style={styles.metricCard}>
+              <View style={styles.metricCardInner}>
+                <Text
+                  style={[
+                    typography.telemetryLabel,
+                    styles.metricLabel,
+                    layout.isCompact && styles.metricLabelCompact,
+                  ]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                >
+                  AVG WARMTH
+                </Text>
+                <Text
+                  style={[
+                    typography.h2,
+                    styles.tabular,
+                    { color: active.primaryAccent, fontSize: layout.h2FontSize },
+                  ]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                >
+                  {avgWarmth}%
+                </Text>
+              </View>
             </GlassBlockCard>
-            <GlassBlockCard style={styles.metricCard}>
-              <Text style={typography.telemetryLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
-                NUDGES
-              </Text>
-              <Text
-                style={[typography.h2, styles.tabular, { fontSize: layout.h2FontSize }]}
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.75}
-              >
-                {String(smartNudges.length).padStart(2, '0')}
-              </Text>
+            <GlassBlockCard padded={false} style={styles.metricCard}>
+              <View style={styles.metricCardInner}>
+                <Text
+                  style={[
+                    typography.telemetryLabel,
+                    styles.metricLabel,
+                    layout.isCompact && styles.metricLabelCompact,
+                  ]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                >
+                  NUDGES
+                </Text>
+                <Text
+                  style={[typography.h2, styles.tabular, { fontSize: layout.h2FontSize }]}
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.75}
+                >
+                  {String(smartNudges.length).padStart(2, '0')}
+                </Text>
+              </View>
             </GlassBlockCard>
           </View>
         </ScrollView>
@@ -358,8 +399,21 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.sm,
     lineHeight: 16,
   },
-  metricsRow: { flexDirection: 'row', gap: spacing.sm },
-  metricCard: { flex: 1 },
+  metricsRow: { flexDirection: 'row', gap: spacing.xs + 2 },
+  metricCard: { flex: 1, minWidth: 0 },
+  metricCardInner: {
+    paddingHorizontal: 8,
+    paddingVertical: 11,
+    alignItems: 'flex-start',
+  },
+  metricLabel: {
+    letterSpacing: 0.6,
+    fontSize: 9.5,
+  },
+  metricLabelCompact: {
+    letterSpacing: 0.3,
+    fontSize: 8.5,
+  },
   tabular: { fontVariant: ['tabular-nums'], marginTop: 4 },
   sheetBg: {
     borderTopLeftRadius: 18,
