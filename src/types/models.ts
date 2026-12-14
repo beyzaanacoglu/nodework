@@ -64,6 +64,13 @@ export interface TimelineEvent {
 
 export type HandshakeMethod = 'qr' | 'code' | 'nfc';
 
+export type ConnectedVia =
+  | 'qr_scan'
+  | 'event_orbit'
+  | 'resonance_match'
+  | 'share_id'
+  | 'external_qr';
+
 /**
  * SHARED DATA PLANE — stored under `/connections/{connectionId}`
  * Readable & writable ONLY by the two authenticated participants.
@@ -77,6 +84,11 @@ export interface Connection {
   lastInteractionAt: number;
   meetingLocation?: LocationTag;
   meetingContext?: string;
+  metAtEventId?: string;
+  metAtEventTitle?: string;
+  connectedVia?: ConnectedVia;
+  connectedSourceLabel?: string;
+  connectedAt?: number;
   sharedPhotos?: Record<string, SharedPhoto>;
   sharedTags?: string[];
   timeline?: Record<string, TimelineEvent>;

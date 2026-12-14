@@ -29,6 +29,11 @@ create table if not exists public.connections (
   last_interaction_at bigint not null,
   meeting_location jsonb,
   meeting_context text default '',
+  met_at_event_id uuid,
+  met_at_event_title text,
+  connected_via text default 'qr_scan',
+  connected_source_label text,
+  connected_at bigint,
   shared_photos jsonb not null default '{}'::jsonb,
   shared_tags jsonb not null default '[]'::jsonb,
   timeline jsonb not null default '{}'::jsonb
