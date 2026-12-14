@@ -9,19 +9,38 @@ export async function requestLocationPermission(): Promise<boolean> {
   return status === 'granted';
 }
 
+function withTimeout<T>(promise: Promise<T>, ms: number): Promise<T | undefined> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => resolve(undefined), ms);
+    promise
+      .then((val) => {
+        clearTimeout(timer);
+        resolve(val);
+      })
+      .catch(() => {
+        clearTimeout(timer);
+        resolve(undefined);
+      });
+  });
+}
+
 /**
  * Captures the device's current GPS coordinates and reverse-geocodes them
  * into a human-readable LocationTag (e.g. "Kadıköy, Istanbul, Turkey").
- * Gracefully returns `undefined` if permission is denied or GPS fails.
+ * Gracefully returns `undefined` if permission is denied, GPS times out, or fails.
  */
 export async function captureCurrentLocationTag(): Promise<LocationTag | undefined> {
   try {
-    const granted = await requestLocationPermission();
+    const granted = await withTimeout(requestLocationPermission(), 3500);
     if (!granted) return undefined;
 
-    const position = await Location.getCurrentPositionAsync({
-      accuracy: Location.Accuracy.Balanced,
-    });
+    const position = await withTimeout(
+      Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      }),
+      4500
+    );
+    if (!position) return undefined;
 
     const { latitude, longitude } = position.coords;
 
@@ -31,8 +50,11 @@ export async function captureCurrentLocationTag(): Promise<LocationTag | undefin
     let formattedAddress = `${latitude.toFixed(4)}, ${longitude.toFixed(4)}`;
 
     try {
-      const places = await Location.reverseGeocodeAsync({ latitude, longitude });
-      if (places.length > 0) {
+      const places = await withTimeout(
+        Location.reverseGeocodeAsync({ latitude, longitude }),
+        3000
+      );
+      if (places && places.length > 0) {
         const place = places[0];
         venueName = place.name || place.street || undefined;
         city = place.city || place.subregion || place.region || undefined;

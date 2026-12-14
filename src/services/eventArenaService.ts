@@ -29,6 +29,12 @@ import {
   ROLE_MULTIPLIERS,
 } from '../utils/calculateNetworkScore';
 import { isEventArchived } from '../utils/eventLifecycle';
+import {
+  fetchLumaCityEvents,
+  loadSyncedLumaEvents,
+  LUMA_DISCOVER_CITIES,
+  normalizeCityToLumaSlug,
+} from './lumaCalendarService';
 
 // ============================================================================
 // Scoring Constants & Astrophysical Stellar Tier Definitions
@@ -340,42 +346,175 @@ export interface DiscoveredEvent {
   isWithinGeofence: boolean;
 }
 
-export async function discoverNearbyEvents(maxDistanceKm = 50): Promise<DiscoveredEvent[]> {
-  if (!isSupabaseConfigured() || !supabase) return [];
+export interface DiscoverNearbyOptions {
+  citySlug?: string;
+  includeLocalEvents?: NodeworkEvent[];
+  skipSupabase?: boolean;
+}
 
+export interface DiscoverNearbyResult {
+  events: DiscoveredEvent[];
+  lumaLive: boolean;
+  cityLabel: string;
+  hasGpsFix: boolean;
+}
+
+export async function discoverNearbyEventsWithMeta(
+  maxDistanceKm = 80,
+  options?: DiscoverNearbyOptions
+): Promise<DiscoverNearbyResult> {
   const now = Date.now();
-  const [{ data }, userLocation] = await Promise.all([
-    supabase
-      .from('events')
-      .select('*')
-      .gte('ends_at', now - 2 * 60 * 60 * 1000),
+
+  const fetchSupabaseEvents = async (): Promise<NodeworkEvent[]> => {
+    if (options?.skipSupabase || !isSupabaseConfigured() || !supabase) return [];
+    try {
+      const { data } = await supabase
+        .from('events')
+        .select('*')
+        .gte('ends_at', now - 2 * 60 * 60 * 1000);
+      return ((data ?? []) as EventRow[]).map(mapEventRow);
+    } catch {
+      return [];
+    }
+  };
+
+  const [supabaseEvents, userLocation, syncedLumaEvents] = await Promise.all([
+    fetchSupabaseEvents(),
     captureCurrentLocationTag(),
+    loadSyncedLumaEvents(),
   ]);
 
-  const events = ((data ?? []) as EventRow[]).map(mapEventRow);
+  const resolvedCitySlug =
+    options?.citySlug ||
+    (userLocation?.city ? normalizeCityToLumaSlug(userLocation.city) : 'istanbul');
 
-  const enriched: DiscoveredEvent[] = events.map((event) => {
-    if (userLocation?.coordinates && event.coordinates) {
-      const distanceMeters = Math.round(
-        calculateDistanceMeters(userLocation.coordinates, event.coordinates)
-      );
+  const lumaCityResult = await fetchLumaCityEvents(resolvedCitySlug);
+
+  // Merge all sources cleanly (deduplicated by code / lumaUrl / id)
+  const mergedMap = new Map<string, NodeworkEvent>();
+  const addEvent = (ev: NodeworkEvent) => {
+    const key = (ev.lumaUrl || ev.code || ev.id).toLowerCase();
+    if (!mergedMap.has(key)) {
+      mergedMap.set(key, ev);
+    }
+  };
+
+  for (const ev of options?.includeLocalEvents ?? []) addEvent(ev);
+  for (const ev of supabaseEvents) addEvent(ev);
+  for (const ev of syncedLumaEvents) addEvent(ev);
+  for (const ev of lumaCityResult.events) addEvent(ev);
+
+  const cityFallbackCoord = LUMA_DISCOVER_CITIES.find(
+    (c) => c.slug === resolvedCitySlug
+  )?.coordinates;
+  const refCoord = userLocation?.coordinates ?? cityFallbackCoord;
+
+  const enriched: DiscoveredEvent[] = Array.from(mergedMap.values()).map((event) => {
+    if (refCoord && event.coordinates) {
+      const distanceMeters = Math.round(calculateDistanceMeters(refCoord, event.coordinates));
       return {
         event,
         distanceMeters,
-        isWithinGeofence: distanceMeters <= (event.geofenceRadiusMeters || 500),
+        isWithinGeofence:
+          Boolean(userLocation?.coordinates) &&
+          distanceMeters <= (event.geofenceRadiusMeters || 500),
       };
     }
     return { event, isWithinGeofence: false };
   });
 
-  return enriched
-    .filter((item) => item.distanceMeters === undefined || item.distanceMeters <= maxDistanceKm * 1000)
+  const filtered = enriched
+    .filter((item) => {
+      // Always keep user-synced Luma events & local demo events regardless of distance
+      if (item.event.source === 'luma_ics' || item.event.id.startsWith('demo_event_')) {
+        return true;
+      }
+      return item.distanceMeters === undefined || item.distanceMeters <= maxDistanceKm * 1000;
+    })
     .sort((a, b) => {
+      if (a.isWithinGeofence !== b.isWithinGeofence) {
+        return a.isWithinGeofence ? -1 : 1;
+      }
       if (a.distanceMeters !== undefined && b.distanceMeters !== undefined) {
         return a.distanceMeters - b.distanceMeters;
       }
-      return b.event.attendeeCount - a.event.attendeeCount;
+      return a.event.startsAt - b.event.startsAt;
     });
+
+  return {
+    events: filtered,
+    lumaLive: lumaCityResult.live,
+    cityLabel: lumaCityResult.cityLabel,
+    hasGpsFix: Boolean(userLocation?.coordinates),
+  };
+}
+
+export async function discoverNearbyEvents(maxDistanceKm = 80): Promise<DiscoveredEvent[]> {
+  const res = await discoverNearbyEventsWithMeta(maxDistanceKm);
+  return res.events;
+}
+
+/**
+ * Checks a signed-in user into a Luma Calendar event in Supabase mode by
+ * finding an existing Nodework Event Arena room with the same Luma code,
+ * or automatically creating one so Luma attendees share the same live room.
+ */
+export async function checkInToLumaEvent(
+  lumaEvent: NodeworkEvent,
+  user: UserProfile
+): Promise<{ event: NodeworkEvent; checkIn: EventCheckIn }> {
+  if (!isSupabaseConfigured() || !supabase) {
+    throw new Error('Supabase is not configured.');
+  }
+
+  let targetEvent = await findEventByCode(lumaEvent.code);
+  if (!targetEvent) {
+    const now = Date.now();
+    const { data, error } = await supabase
+      .from('events')
+      .insert({
+        code: lumaEvent.code.toUpperCase(),
+        name: lumaEvent.name,
+        description: lumaEvent.lumaUrl
+          ? `${lumaEvent.description || ''}\nLuma: ${lumaEvent.lumaUrl}`.trim()
+          : lumaEvent.description || '',
+        venue_name: lumaEvent.venueName,
+        city: lumaEvent.city || '',
+        coordinates: lumaEvent.coordinates ?? null,
+        geofence_radius_meters: lumaEvent.geofenceRadiusMeters || 650,
+        starts_at: lumaEvent.startsAt || now,
+        ends_at: lumaEvent.endsAt || now + 6 * 3_600_000,
+        created_by: user.uid,
+        attendee_count: 0,
+        role_breakdown: emptyRoleBreakdown(),
+        created_at: now,
+      })
+      .select()
+      .single();
+
+    if (error || !data) {
+      // Handle race condition where another attendee just created the same Luma code
+      targetEvent = await findEventByCode(lumaEvent.code);
+      if (!targetEvent) {
+        throw new Error(error?.message ?? 'Could not initialize Luma event room.');
+      }
+    } else {
+      targetEvent = mapEventRow(data as EventRow);
+    }
+  }
+
+  const checkIn = await checkInToEvent(targetEvent.id, user);
+  return {
+    event: {
+      ...targetEvent,
+      source: lumaEvent.source,
+      lumaUrl: lumaEvent.lumaUrl,
+      lumaApiId: lumaEvent.lumaApiId,
+      lumaCalendarName: lumaEvent.lumaCalendarName,
+      lumaHosts: lumaEvent.lumaHosts,
+    },
+    checkIn,
+  };
 }
 
 export async function findEventByCode(code: string): Promise<NodeworkEvent | null> {

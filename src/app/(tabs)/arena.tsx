@@ -1,20 +1,27 @@
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
+  Linking,
+  Platform,
   Pressable,
   ScrollView,
+  Share,
   StyleSheet,
   Text,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
+  Calendar,
+  CalendarPlus,
   CheckCircle2,
+  ExternalLink,
   MapPin,
   Plus,
   Radio,
+  RefreshCw,
   ShieldCheck,
-  Trophy,
+  Sparkles,
   Users,
 } from 'lucide-react-native';
 import {
@@ -26,6 +33,8 @@ import {
   typography,
 } from '../../theme/theme';
 import {
+  CosmosBackdrop,
+  GlassBlockCard,
   LilacGlassToast,
   OrbitalAvatar,
   TelemetryBadge,
@@ -40,10 +49,12 @@ import { useAuthStore } from '../../store/useAuthStore';
 import { useEventArenaStore } from '../../store/useEventArenaStore';
 import { getTierMeta } from '../../services/eventArenaService';
 import {
-  ScoreBreakdownSheet,
-  TierProgressionCard,
-} from '../../components/stellar';
+  generateLumaCompatibleICS,
+  LUMA_DISCOVER_CITIES,
+} from '../../services/lumaCalendarService';
+import { ScoreBreakdownSheet } from '../../components/stellar';
 import { TelemetryLeaderboardView } from '../../components/leaderboard/TelemetryLeaderboardView';
+import { NodeworkEvent } from '../../types/models';
 
 type ArenaTab = 'leaderboard' | 'verify' | 'discover';
 
@@ -58,12 +69,17 @@ export default function EventArenaScreen() {
     verifiedCards,
     nearbyEvents,
     myLeaderboardEntry,
-    myCheckIn,
     busy,
     loadingNearby,
+    selectedLumaCity,
+    nearbyCityLabel,
+    lumaLiveSynced,
+    hasGpsFix,
     refreshNearbyEvents,
+    selectLumaCity,
+    syncLumaCalendar,
     createAndCheckIn,
-    checkIn,
+    checkInDiscovered,
     joinByCode,
     checkOut,
     confirmPresence,
@@ -72,18 +88,19 @@ export default function EventArenaScreen() {
   const [tab, setTab] = useState<ArenaTab>('leaderboard');
   const [joinModalOpen, setJoinModalOpen] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [lumaSyncModalOpen, setLumaSyncModalOpen] = useState(false);
   const [breakdownOpen, setBreakdownOpen] = useState(false);
-  const [leaveToastMessage, setLeaveToastMessage] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [eventCodeInput, setEventCodeInput] = useState('');
   const [newEventName, setNewEventName] = useState('');
   const [newEventVenue, setNewEventVenue] = useState('');
+  const [lumaInput, setLumaInput] = useState('');
+  const [syncingLuma, setSyncingLuma] = useState(false);
   const [confirmedLocalIds, setConfirmedLocalIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
-    if (!isDemoMode) {
-      refreshNearbyEvents().catch(() => {});
-    }
-  }, [isDemoMode, refreshNearbyEvents]);
+    refreshNearbyEvents().catch(() => {});
+  }, [refreshNearbyEvents]);
 
   const handleJoinByCode = async () => {
     if (!eventCodeInput.trim()) return;
@@ -233,153 +250,217 @@ export default function EventArenaScreen() {
   const handleLeaveEvent = async () => {
     const eventTitle = activeEvent?.name ?? 'this event';
     await checkOut();
-    setLeaveToastMessage(`You are no longer an attendee of ${eventTitle}.`);
+    setToastMessage(`You are no longer an attendee of ${eventTitle}.`);
+  };
+
+  const handleCheckInNearby = async (event: NodeworkEvent) => {
+    try {
+      await checkInDiscovered(event);
+      setTab('leaderboard');
+      setToastMessage(`Checked in to ${event.name}.`);
+    } catch (err) {
+      Alert.alert(
+        'Check-In Failed',
+        err instanceof Error ? err.message : 'Could not check in to this event.'
+      );
+    }
+  };
+
+  const handleSyncLuma = async () => {
+    if (!lumaInput.trim()) return;
+    setSyncingLuma(true);
+    try {
+      const res = await syncLumaCalendar(lumaInput);
+      setLumaInput('');
+      setLumaSyncModalOpen(false);
+      setToastMessage(
+        `Synced ${res.events.length} ${res.events.length === 1 ? 'event' : 'events'} from ${res.sourceLabel}.`
+      );
+    } catch (err) {
+      Alert.alert(
+        'Luma Sync Failed',
+        err instanceof Error ? err.message : 'Could not import Luma calendar.'
+      );
+    } finally {
+      setSyncingLuma(false);
+    }
+  };
+
+  const handleExportICS = async (event: NodeworkEvent) => {
+    const ics = generateLumaCompatibleICS(event);
+    const filename = `${event.code.toLowerCase().replace(/[^a-z0-9-_]/g, '') || 'nodework-event'}.ics`;
+
+    if (Platform.OS === 'web' && typeof document !== 'undefined') {
+      try {
+        const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+        const url = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        URL.revokeObjectURL(url);
+        setToastMessage(`Calendar invite downloaded (${filename}).`);
+        return;
+      } catch {
+        // Fall through to Share
+      }
+    }
+
+    try {
+      await Share.share({
+        title: event.name,
+        message: event.lumaUrl
+          ? `${event.name}\n${event.venueName}\n${event.lumaUrl}`
+          : `${event.name}\n${event.venueName}\n\n${ics}`,
+      });
+    } catch {
+      setToastMessage('Calendar invite ready.');
+    }
+  };
+
+  const formatEventTime = (ms: number) => {
+    try {
+      return new Date(ms).toLocaleString('en-US', {
+        month: 'short',
+        day: 'numeric',
+        hour: '2-digit',
+        minute: '2-digit',
+        hour12: false,
+      });
+    } catch {
+      return '';
+    }
   };
 
   return (
-    <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
-      <ScrollView
-        contentContainerStyle={[
-          styles.scroll,
-          {
-            paddingTop: layout.topHeaderPadding,
-            paddingHorizontal: layout.horizontalPadding,
-            paddingBottom: layout.tabScrollBottomPadding,
-            maxWidth: layout.contentMaxWidth,
-            width: '100%',
-            alignSelf: 'center',
-          },
-        ]}
-        showsVerticalScrollIndicator={false}
-      >
-        {/* Header */}
-        <View style={styles.header}>
-          <View style={{ flex: 1, minWidth: 0 }}>
-            <Text style={typography.telemetryLabel} numberOfLines={1}>
-              EVENT ARENA // LIVE TELEMETRY
-            </Text>
-            <Text
-              style={[typography.h1, { fontSize: layout.h1FontSize }]}
-              numberOfLines={1}
-              adjustsFontSizeToFit
-              minimumFontScale={0.75}
-            >
-              Summit Arena
-            </Text>
-          </View>
-          <View style={styles.headerActions}>
-            <TelemetryButton
-              label="CODE"
-              onPress={() => setJoinModalOpen(true)}
-              variant="carbon"
-              size="sm"
-            />
-            <TelemetryButton
-              label="NEW"
-              onPress={() => setCreateModalOpen(true)}
-              variant="cyan"
-              size="sm"
-              icon={<Plus size={12} color={colors.accentCyan} />}
-            />
-          </View>
-        </View>
-
-        {/* Active Event HUD Card */}
-        {activeEvent ? (
-          <TelemetryCard accent="crimson">
-            <View style={{ gap: spacing.md }}>
-              <View style={styles.eventTopRow}>
-                <View style={styles.liveRow}>
-                  <Radio size={14} color={colors.accentCrimson} />
-                  <Text style={[typography.telemetryLabel, { color: colors.accentCrimson }]}>
-                    ACTIVE CHECK-IN
-                  </Text>
-                  <TelemetryBadge label={activeEvent.code.toUpperCase()} tone="neutral" />
-                </View>
-                <Pressable onPress={handleLeaveEvent} hitSlop={8}>
-                  <Text style={[typography.telemetryLabel, { color: colors.textSecondary }]}>
-                    LEAVE
-                  </Text>
-                </Pressable>
-              </View>
-
-              <View style={{ gap: 4 }}>
-                <Text style={typography.h2}>{activeEvent.name}</Text>
-                <View style={styles.venueRow}>
-                  <MapPin size={12} color={colors.accentCyan} />
-                  <Text style={typography.telemetryMeta}>{activeEvent.venueName}</Text>
-                </View>
-              </View>
-
-              <View style={styles.badgeWrap}>
-                <TelemetryBadge
-                  label={myCheckIn?.gpsVerified ? 'GPS VERIFIED' : 'MANUAL CHECK-IN'}
-                  tone={myCheckIn?.gpsVerified ? 'cyan' : 'neutral'}
-                  icon={<MapPin size={10} color={myCheckIn?.gpsVerified ? colors.accentCyan : colors.textSecondary} />}
-                />
-                <TelemetryBadge
-                  label={`${activeEvent.attendeeCount} ATTENDEES`}
-                  tone="neutral"
-                  icon={<Users size={10} color={colors.textSecondary} />}
-                />
-              </View>
-
-              {/* Live Role Breakdown ("18 C-Level Executives Here!") */}
-              <View style={styles.roleGrid}>
-                <View style={[styles.roleBox, { borderColor: colors.crimsonBorder }]}>
-                  <Text style={[styles.roleCount, { color: colors.accentCrimson }]}>
-                    {activeEvent.roleBreakdown.c_level}
-                  </Text>
-                  <Text style={typography.telemetryLabel}>C-LEVEL</Text>
-                </View>
-                <View style={styles.roleBox}>
-                  <Text style={[styles.roleCount, { color: colors.accentCyan }]}>
-                    {activeEvent.roleBreakdown.leadership}
-                  </Text>
-                  <Text style={typography.telemetryLabel}>LEADERS</Text>
-                </View>
-                <View style={styles.roleBox}>
-                  <Text style={styles.roleCount}>{activeEvent.roleBreakdown.senior}</Text>
-                  <Text style={typography.telemetryLabel}>SENIOR</Text>
-                </View>
-                <View style={styles.roleBox}>
-                  <Text style={styles.roleCount}>{activeEvent.roleBreakdown.peer}</Text>
-                  <Text style={typography.telemetryLabel}>PEERS</Text>
-                </View>
-              </View>
-
-              {/* Personal Stellar Evolution Progression Card */}
-              {myLeaderboardEntry ? (
-                <TierProgressionCard
-                  score={myLeaderboardEntry.score}
-                  rank={myLeaderboardEntry.rank}
-                  gpsSessionVerified={Boolean(myCheckIn?.gpsVerified)}
-                  onPressBreakdown={() => setBreakdownOpen(true)}
-                />
-              ) : null}
-            </View>
-          </TelemetryCard>
-        ) : (
-          <TelemetryCard accent="cyan">
-            <View style={{ gap: spacing.sm }}>
-              <Text style={typography.telemetryLabel}>NOT CHECKED IN</Text>
-              <Text style={typography.h3}>Select an Active Event Arena</Text>
-              <Text style={typography.bodyMuted}>
-                Check in to a nearby event or enter a code to unlock its isolated leaderboard, C-Level radar, and crowd-verified presence.
+    <CosmosBackdrop>
+      <SafeAreaView style={styles.safe} edges={['top', 'left', 'right']}>
+        <ScrollView
+          contentContainerStyle={[
+            styles.scroll,
+            {
+              paddingTop: layout.topHeaderPadding,
+              paddingHorizontal: layout.horizontalPadding,
+              paddingBottom: layout.tabScrollBottomPadding,
+              maxWidth: layout.contentMaxWidth,
+              width: '100%',
+              alignSelf: 'center',
+            },
+          ]}
+          showsVerticalScrollIndicator={false}
+        >
+          {/* Header */}
+          <View style={styles.header}>
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <Text style={typography.telemetryLabel} numberOfLines={1}>
+                EVENT ARENA
+              </Text>
+              <Text
+                style={[typography.h1, { fontSize: layout.h1FontSize }]}
+                numberOfLines={1}
+                adjustsFontSizeToFit
+                minimumFontScale={0.75}
+              >
+                Summit Arena
               </Text>
             </View>
-          </TelemetryCard>
-        )}
+            <View style={styles.headerActions}>
+              <TelemetryButton
+                label="CODE"
+                onPress={() => setJoinModalOpen(true)}
+                variant="carbon"
+                size="sm"
+              />
+              <TelemetryButton
+                label="NEW"
+                onPress={() => setCreateModalOpen(true)}
+                variant="cyan"
+                size="sm"
+                icon={<Plus size={12} color={colors.accentCyan} />}
+              />
+            </View>
+          </View>
 
-        {/* Sub-Tabs */}
-        <View style={styles.tabBar}>
-          {(
-            [
-              { key: 'leaderboard', label: 'LEADERBOARD' },
-              { key: 'verify', label: 'VERIFY RADAR' },
-              { key: 'discover', label: 'NEARBY' },
-            ] as const
-          ).map((item) => (
+          {/* Active Event HUD Card */}
+          {activeEvent ? (
+            <GlassBlockCard rimColor="rgba(192, 132, 252, 0.36)">
+              <View style={{ gap: spacing.sm + 2 }}>
+                <View style={styles.eventTopRow}>
+                  <View style={styles.liveRow}>
+                    <Radio size={13} color={colors.accentCrimson} />
+                    <TelemetryBadge label={activeEvent.code.toUpperCase()} tone="neutral" />
+                    <TelemetryBadge
+                      label={`${activeEvent.attendeeCount} ATTENDEES`}
+                      tone="neutral"
+                      icon={<Users size={10} color={colors.textSecondary} />}
+                    />
+                  </View>
+                  <Pressable onPress={handleLeaveEvent} hitSlop={8}>
+                    <Text style={[typography.telemetryLabel, { color: colors.textSecondary }]}>
+                      LEAVE
+                    </Text>
+                  </Pressable>
+                </View>
+
+                <View style={{ gap: 3 }}>
+                  <Text style={[typography.h2, { fontSize: layout.h2FontSize }]}>
+                    {activeEvent.name}
+                  </Text>
+                  <View style={styles.venueRow}>
+                    <MapPin size={12} color={colors.accentCyan} />
+                    <Text style={typography.telemetryMeta} numberOfLines={1}>
+                      {activeEvent.venueName}
+                    </Text>
+                  </View>
+                </View>
+
+                {/* Compact Role Breakdown */}
+                <View style={styles.roleGrid}>
+                  <View style={[styles.roleBox, { borderColor: colors.crimsonBorder }]}>
+                    <Text style={[styles.roleCount, { color: colors.accentCrimson }]}>
+                      {activeEvent.roleBreakdown.c_level}
+                    </Text>
+                    <Text style={typography.telemetryLabel}>C-LEVEL</Text>
+                  </View>
+                  <View style={styles.roleBox}>
+                    <Text style={[styles.roleCount, { color: colors.accentCyan }]}>
+                      {activeEvent.roleBreakdown.leadership}
+                    </Text>
+                    <Text style={typography.telemetryLabel}>LEADERS</Text>
+                  </View>
+                  <View style={styles.roleBox}>
+                    <Text style={styles.roleCount}>{activeEvent.roleBreakdown.senior}</Text>
+                    <Text style={typography.telemetryLabel}>SENIOR</Text>
+                  </View>
+                  <View style={styles.roleBox}>
+                    <Text style={styles.roleCount}>{activeEvent.roleBreakdown.peer}</Text>
+                    <Text style={typography.telemetryLabel}>PEERS</Text>
+                  </View>
+                </View>
+              </View>
+            </GlassBlockCard>
+          ) : (
+            <GlassBlockCard>
+              <View style={{ gap: spacing.xs }}>
+                <Text style={typography.h3}>Join an Event</Text>
+                <Text style={typography.bodyMuted}>
+                  Check in to a nearby event or enter an access code to join.
+                </Text>
+              </View>
+            </GlassBlockCard>
+          )}
+
+          {/* Sub-Tabs */}
+          <View style={styles.tabBar}>
+            {(
+              [
+                { key: 'leaderboard', label: 'LEADERBOARD' },
+                { key: 'verify', label: 'ATTENDEES' },
+                { key: 'discover', label: 'NEARBY' },
+              ] as const
+            ).map((item) => (
             <Pressable
               key={item.key}
               onPress={() => setTab(item.key)}
@@ -490,60 +571,186 @@ export default function EventArenaScreen() {
           </View>
         ) : null}
 
-        {/* Tab 3: Discover Nearby Events via GPS */}
+        {/* Tab 3: Discover Nearby Events (GPS + Luma Calendar Sync) */}
         {tab === 'discover' ? (
-          <View style={{ gap: spacing.sm }}>
-            <TelemetryButton
-              label={loadingNearby ? 'SCANNING GPS...' : 'REFRESH NEARBY EVENTS'}
-              onPress={() => refreshNearbyEvents()}
-              variant="carbon"
-              size="sm"
-            />
+          <View style={{ gap: spacing.sm + 2 }}>
+            {/* Luma Calendar & GPS Control Strip */}
+            <GlassBlockCard rimColor="rgba(192, 132, 252, 0.34)">
+              <View style={{ gap: spacing.sm }}>
+                <View style={styles.lumaHeaderRow}>
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
+                    <View style={styles.inlineRow}>
+                      <Sparkles size={13} color="#D8B4FE" />
+                      <Text style={typography.telemetryLabel} numberOfLines={1}>
+                        {lumaLiveSynced
+                          ? `LUMA LIVE · ${nearbyCityLabel.toUpperCase()}`
+                          : `LUMA CALENDAR · ${nearbyCityLabel.toUpperCase()}`}
+                      </Text>
+                    </View>
+                    <Text style={typography.telemetryMeta} numberOfLines={1}>
+                      {hasGpsFix ? 'GPS active · ' : ''}
+                      {nearbyEvents.length} {nearbyEvents.length === 1 ? 'event' : 'events'} ready
+                    </Text>
+                  </View>
+                  <View style={styles.headerActions}>
+                    <TelemetryButton
+                      label={loadingNearby ? 'SYNCING' : 'REFRESH'}
+                      onPress={() => refreshNearbyEvents(80, selectedLumaCity)}
+                      variant="carbon"
+                      size="sm"
+                      disabled={loadingNearby}
+                      icon={<RefreshCw size={11} color={colors.textSecondary} />}
+                    />
+                    <TelemetryButton
+                      label="LUMA SYNC"
+                      onPress={() => setLumaSyncModalOpen(true)}
+                      variant="cyan"
+                      size="sm"
+                      icon={<CalendarPlus size={11} color={colors.accentCyan} />}
+                    />
+                  </View>
+                </View>
+
+                {/* Luma Discover City Pills */}
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={styles.cityPillsRow}
+                >
+                  {LUMA_DISCOVER_CITIES.map((city) => {
+                    const isSelected = selectedLumaCity === city.slug;
+                    return (
+                      <Pressable
+                        key={city.slug}
+                        onPress={() => selectLumaCity(city.slug)}
+                        style={[
+                          styles.cityPill,
+                          isSelected && styles.cityPillActive,
+                        ]}
+                      >
+                        <Text
+                          style={[
+                            styles.cityPillText,
+                            isSelected && styles.cityPillTextActive,
+                          ]}
+                        >
+                          {city.label}
+                        </Text>
+                      </Pressable>
+                    );
+                  })}
+                </ScrollView>
+              </View>
+            </GlassBlockCard>
+
+            {nearbyEvents.length === 0 && !loadingNearby ? (
+              <GlassBlockCard>
+                <View style={{ gap: spacing.xs }}>
+                  <Text style={typography.h3}>No Nearby Events Found</Text>
+                  <Text style={typography.bodyMuted}>
+                    Switch city above or sync any Luma Calendar link or .ics feed.
+                  </Text>
+                </View>
+              </GlassBlockCard>
+            ) : null}
+
             {nearbyEvents.map(({ event, distanceMeters, isWithinGeofence }) => {
-              const isActive = activeEvent?.id === event.id;
+              const isActive =
+                activeEvent?.id === event.id ||
+                (activeEvent?.code &&
+                  activeEvent.code.toUpperCase() === event.code.toUpperCase());
+              const isLuma = event.source === 'luma' || event.source === 'luma_ics';
               const distLabel =
                 distanceMeters === undefined
-                  ? 'REMOTE'
+                  ? event.city || 'ONLINE'
                   : distanceMeters < 1000
                     ? `${distanceMeters}M AWAY`
                     : `${(distanceMeters / 1000).toFixed(1)}KM AWAY`;
+              const timeLabel = formatEventTime(event.startsAt);
 
               return (
-                <TelemetryCard key={event.id} accent={isActive ? 'crimson' : 'titanium'}>
+                <GlassBlockCard
+                  key={event.id}
+                  rimColor={
+                    isActive
+                      ? 'rgba(192, 132, 252, 0.58)'
+                      : isLuma
+                        ? 'rgba(165, 216, 230, 0.28)'
+                        : undefined
+                  }
+                >
                   <View style={{ gap: spacing.sm }}>
                     <View style={styles.eventTopRow}>
                       <View style={styles.badgeWrap}>
+                        {isLuma ? (
+                          <TelemetryBadge label="LUMA" tone="cyan" />
+                        ) : (
+                          <TelemetryBadge label="NODEWORK" tone="neutral" />
+                        )}
                         <TelemetryBadge
                           label={distLabel}
                           tone={isWithinGeofence ? 'cyan' : 'neutral'}
                         />
                         <TelemetryBadge label={event.code.toUpperCase()} tone="neutral" />
                       </View>
-                      <TelemetryBadge
-                        label={`${event.roleBreakdown.c_level} C-LEVEL`}
-                        tone="crimson"
+                    </View>
+
+                    <View style={{ gap: 3 }}>
+                      <Text style={typography.h3}>{event.name}</Text>
+                      <View style={styles.venueRow}>
+                        <MapPin size={12} color={colors.accentCyan} />
+                        <Text
+                          style={[typography.telemetryMeta, { flex: 1 }]}
+                          numberOfLines={1}
+                        >
+                          {event.venueName}
+                        </Text>
+                      </View>
+                      <View style={styles.venueRow}>
+                        <Calendar size={12} color="#D8B4FE" />
+                        <Text
+                          style={[typography.telemetryMeta, { flex: 1 }]}
+                          numberOfLines={1}
+                        >
+                          {[
+                            timeLabel,
+                            event.lumaCalendarName || event.lumaHosts?.[0],
+                            `${event.attendeeCount} attendees`,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </Text>
+                      </View>
+                    </View>
+
+                    <View style={styles.nearbyActionRow}>
+                      <TelemetryButton
+                        label={isActive ? 'CHECKED IN' : 'CHECK IN'}
+                        onPress={() => handleCheckInNearby(event)}
+                        disabled={Boolean(isActive) || busy}
+                        variant={isActive ? 'carbon' : 'cyan'}
+                        size="sm"
+                        style={{ flex: 1 }}
+                      />
+                      {event.lumaUrl ? (
+                        <TelemetryButton
+                          label="LUMA"
+                          onPress={() => Linking.openURL(event.lumaUrl!).catch(() => {})}
+                          variant="carbon"
+                          size="sm"
+                          icon={<ExternalLink size={11} color={colors.textSecondary} />}
+                        />
+                      ) : null}
+                      <TelemetryButton
+                        label=".ICS"
+                        onPress={() => handleExportICS(event)}
+                        variant="ghost"
+                        size="sm"
+                        icon={<CalendarPlus size={11} color={colors.textSecondary} />}
                       />
                     </View>
-                    <Text style={typography.h3}>{event.name}</Text>
-                    <Text style={typography.telemetryMeta}>{event.venueName}</Text>
-                    <Text style={typography.telemetryMeta}>
-                      {event.attendeeCount} ATTENDEES · {event.roleBreakdown.leadership} LEADERS
-                    </Text>
-                    <TelemetryButton
-                      label={isActive ? 'CURRENTLY CHECKED IN' : 'I AM HERE // CHECK IN'}
-                      onPress={() => {
-                        if (isDemoMode) {
-                          useEventArenaStore.getState().enterDemoEvent(event);
-                          setTab('leaderboard');
-                          return;
-                        }
-                        checkIn(event.id);
-                      }}
-                      disabled={isActive || busy}
-                      variant={isActive ? 'carbon' : 'crimson'}
-                    />
                   </View>
-                </TelemetryCard>
+                </GlassBlockCard>
               );
             })}
           </View>
@@ -600,6 +807,29 @@ export default function EventArenaScreen() {
         />
       </TelemetryModal>
 
+      {/* Sync Luma Calendar / Event / .ics Modal */}
+      <TelemetryModal
+        visible={lumaSyncModalOpen}
+        title="Sync Luma Calendar"
+        subtitle="LU.MA LINK, CALENDAR SLUG, OR .ICS FEED"
+        onClose={() => setLumaSyncModalOpen(false)}
+      >
+        <TelemetryInput
+          label="LUMA URL, SLUG, OR .ICS"
+          value={lumaInput}
+          onChangeText={setLumaInput}
+          placeholder="https://lu.ma/istanbul or https://api.lu.ma/ics/..."
+          autoCapitalize="none"
+          autoCorrect={false}
+        />
+        <TelemetryButton
+          label={syncingLuma ? 'SYNCING LUMA...' : 'IMPORT TO NEARBY'}
+          onPress={handleSyncLuma}
+          loading={syncingLuma}
+          variant="cyan"
+        />
+      </TelemetryModal>
+
       {/* Stellar Evolution & Scoring Engine Breakdown Drawer */}
       <ScoreBreakdownSheet
         visible={breakdownOpen}
@@ -607,19 +837,20 @@ export default function EventArenaScreen() {
         onClose={() => setBreakdownOpen(false)}
       />
 
-      {/* Lilac Glass-Block Event Leave Toast (5s auto-dismiss + close ×) */}
+      {/* Lilac Glass-Block Telemetry Toast (5s auto-dismiss + close ×) */}
       <LilacGlassToast
-        visible={Boolean(leaveToastMessage)}
-        message={leaveToastMessage ?? ''}
+        visible={Boolean(toastMessage)}
+        message={toastMessage ?? ''}
         durationMs={5000}
-        onDismiss={() => setLeaveToastMessage(null)}
+        onDismiss={() => setToastMessage(null)}
       />
     </SafeAreaView>
+    </CosmosBackdrop>
   );
 }
 
 const styles = StyleSheet.create({
-  safe: { flex: 1, backgroundColor: colors.bgObsidian },
+  safe: { flex: 1 },
   scroll: { paddingTop: spacing.md, gap: spacing.md },
   header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm },
   headerActions: { flexDirection: 'row', gap: spacing.xs },
@@ -698,5 +929,41 @@ const styles = StyleSheet.create({
     paddingTop: spacing.xs,
     borderTopWidth: 1,
     borderTopColor: colors.borderTitanium,
+  },
+  lumaHeaderRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
+  },
+  cityPillsRow: {
+    flexDirection: 'row',
+    gap: 6,
+    paddingVertical: 2,
+  },
+  cityPill: {
+    paddingHorizontal: 11,
+    paddingVertical: 6,
+    borderRadius: radii.orbitalCircle,
+    borderWidth: 1,
+    borderColor: colors.borderPearlescent,
+    backgroundColor: 'rgba(11, 16, 27, 0.55)',
+  },
+  cityPillActive: {
+    borderColor: 'rgba(192, 132, 252, 0.65)',
+    backgroundColor: 'rgba(168, 85, 247, 0.18)',
+  },
+  cityPillText: {
+    fontFamily: fonts.mono,
+    fontSize: 11,
+    color: colors.textSecondary,
+  },
+  cityPillTextActive: {
+    color: '#D8B4FE',
+  },
+  nearbyActionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
   },
 });

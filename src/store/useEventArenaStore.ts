@@ -3,16 +3,23 @@ import {
   DEMO_CHECKINS,
   DEMO_EVENT_FEED_POSTS,
   DEMO_LEADERBOARD,
+  DEMO_NEARBY_EVENTS,
   DEMO_VERIFIED_CARDS,
 } from '../data/demoData';
 import {
   DiscoveredEvent,
-  discoverNearbyEvents,
+  discoverNearbyEventsWithMeta,
   fetchUserPastEvents,
   getActiveEventId,
   subscribeToEventRoom,
   subscribeToScannedContacts,
 } from '../services/eventArenaService';
+import {
+  getSelectedLumaCity,
+  importLumaCalendarOrEvent,
+  LumaImportResult,
+  setSelectedLumaCity,
+} from '../services/lumaCalendarService';
 import {
   EventCheckIn,
   EventFeedPost,
@@ -42,11 +49,26 @@ interface EventArenaState {
   nearbyEvents: DiscoveredEvent[];
   scannedContacts: ScannedContact[];
   loadingNearby: boolean;
+  selectedLumaCity: string;
+  nearbyCityLabel: string;
+  lumaLiveSynced: boolean;
+  hasGpsFix: boolean;
 
   hydrateActiveEvent: (uid: string) => Promise<void>;
   subscribeActiveEvent: (eventId: string) => () => void;
   subscribeUserScannedContacts: (uid: string) => () => void;
-  refreshNearbyEvents: (maxDistanceKm?: number) => Promise<DiscoveredEvent[]>;
+  refreshNearbyEvents: (
+    maxDistanceKm?: number,
+    options?: { citySlug?: string; isDemoMode?: boolean }
+  ) => Promise<DiscoveredEvent[]>;
+  syncLumaCalendar: (
+    rawInput: string,
+    options?: { isDemoMode?: boolean }
+  ) => Promise<LumaImportResult>;
+  selectLumaCity: (
+    citySlug: string,
+    options?: { isDemoMode?: boolean }
+  ) => Promise<DiscoveredEvent[]>;
   refreshPastEvents: (uid: string) => Promise<PastEventSummary[]>;
   setActiveEventId: (eventId: string | null) => void;
   enterDemoEvent: (event: NodeworkEvent, fallbackRoom?: CachedEventRoom) => void;
@@ -55,7 +77,7 @@ interface EventArenaState {
   reset: () => void;
 }
 
-export const useEventArenaStore = create<EventArenaState>((set) => ({
+export const useEventArenaStore = create<EventArenaState>((set, get) => ({
   activeEventId: null,
   activeEvent: null,
   leaderboard: [],
@@ -68,6 +90,10 @@ export const useEventArenaStore = create<EventArenaState>((set) => ({
   nearbyEvents: [],
   scannedContacts: [],
   loadingNearby: false,
+  selectedLumaCity: 'istanbul',
+  nearbyCityLabel: 'Istanbul',
+  lumaLiveSynced: false,
+  hasGpsFix: false,
 
   hydrateActiveEvent: async (uid: string) => {
     const id = await getActiveEventId(uid);
@@ -99,16 +125,57 @@ export const useEventArenaStore = create<EventArenaState>((set) => ({
     });
   },
 
-  refreshNearbyEvents: async (maxDistanceKm = 50) => {
+  refreshNearbyEvents: async (maxDistanceKm = 80, options) => {
     set({ loadingNearby: true });
     try {
-      const list = await discoverNearbyEvents(maxDistanceKm);
-      set({ nearbyEvents: list, loadingNearby: false });
-      return list;
+      const savedCity = options?.citySlug ?? (await getSelectedLumaCity());
+      const currentNearby = get().nearbyEvents;
+      const includeLocalEvents = options?.isDemoMode
+        ? [
+            ...currentNearby
+              .map((item) => item.event)
+              .filter((e) => e.id.startsWith('demo_event_')),
+            ...DEMO_NEARBY_EVENTS.map((item) => item.event),
+          ]
+        : undefined;
+
+      const res = await discoverNearbyEventsWithMeta(maxDistanceKm, {
+        citySlug: savedCity,
+        includeLocalEvents,
+        skipSupabase: options?.isDemoMode,
+      });
+
+      set({
+        nearbyEvents: res.events,
+        selectedLumaCity: savedCity,
+        nearbyCityLabel: res.cityLabel,
+        lumaLiveSynced: res.lumaLive,
+        hasGpsFix: res.hasGpsFix,
+        loadingNearby: false,
+      });
+      return res.events;
     } catch {
       set({ loadingNearby: false });
-      return [];
+      return get().nearbyEvents;
     }
+  },
+
+  selectLumaCity: async (citySlug: string, options) => {
+    await setSelectedLumaCity(citySlug);
+    set({ selectedLumaCity: citySlug });
+    return get().refreshNearbyEvents(80, {
+      citySlug,
+      isDemoMode: options?.isDemoMode,
+    });
+  },
+
+  syncLumaCalendar: async (rawInput: string, options) => {
+    const result = await importLumaCalendarOrEvent(rawInput);
+    await get().refreshNearbyEvents(80, {
+      citySlug: get().selectedLumaCity,
+      isDemoMode: options?.isDemoMode,
+    });
+    return result;
   },
 
   refreshPastEvents: async (uid: string) => {
@@ -219,5 +286,9 @@ export const useEventArenaStore = create<EventArenaState>((set) => ({
       nearbyEvents: [],
       scannedContacts: [],
       loadingNearby: false,
+      selectedLumaCity: 'istanbul',
+      nearbyCityLabel: 'Istanbul',
+      lumaLiveSynced: false,
+      hasGpsFix: false,
     }),
 }));

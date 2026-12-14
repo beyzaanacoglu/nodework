@@ -222,6 +222,8 @@ export interface RoleBreakdown {
  * Isolated Event Room — stored under `/events/{eventId}`
  * Keeps small meetups and large summits in their own fair arenas.
  */
+export type EventSource = 'nodework' | 'luma' | 'luma_ics';
+
 export interface NodeworkEvent {
   id: string;
   code: string; // e.g. "SUMMIT26"
@@ -237,6 +239,16 @@ export interface NodeworkEvent {
   attendeeCount: number;
   roleBreakdown: RoleBreakdown;
   createdAt: number;
+  // Luma Calendar compatibility metadata
+  source?: EventSource;
+  lumaApiId?: string;
+  lumaUrl?: string; // e.g. "https://lu.ma/s6zh1tbu"
+  lumaCalendarSlug?: string;
+  lumaCalendarName?: string;
+  lumaCoverUrl?: string;
+  lumaHosts?: string[];
+  timezone?: string;
+  isFree?: boolean;
 }
 
 /**

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   awardEventDepthBonus,
   checkInToEvent,
+  checkInToLumaEvent,
   checkOutFromEvent,
   confirmAttendeePresence,
   createEvent,
@@ -15,7 +16,7 @@ import {
 import { useAuthStore } from '../store/useAuthStore';
 import { useEventArenaStore } from '../store/useEventArenaStore';
 import { isSupabaseConfigured } from '../services/supabase';
-import { OCRBusinessCardResult, UserProfile } from '../types/models';
+import { NodeworkEvent, OCRBusinessCardResult, UserProfile } from '../types/models';
 
 /**
  * Full-featured Event Arena hook for:
@@ -37,10 +38,16 @@ export function useEventArena() {
     nearbyEvents,
     scannedContacts,
     loadingNearby,
+    selectedLumaCity,
+    nearbyCityLabel,
+    lumaLiveSynced,
+    hasGpsFix,
     hydrateActiveEvent,
     subscribeActiveEvent,
     subscribeUserScannedContacts,
-    refreshNearbyEvents,
+    refreshNearbyEvents: storeRefreshNearbyEvents,
+    selectLumaCity: storeSelectLumaCity,
+    syncLumaCalendar: storeSyncLumaCalendar,
     setActiveEventId,
   } = useEventArenaStore();
 
@@ -116,6 +123,55 @@ export function useEventArena() {
       }
     },
     [profile, setActiveEventId]
+  );
+
+  const handleCheckInDiscovered = useCallback(
+    async (event: NodeworkEvent) => {
+      if (isDemoMode) {
+        useEventArenaStore.getState().enterDemoEvent(event);
+        return;
+      }
+      if (!profile) throw new Error('You must be signed in.');
+      setBusy(true);
+      setError(null);
+      try {
+        if (event.source === 'luma' || event.source === 'luma_ics') {
+          const { event: roomEvent } = await checkInToLumaEvent(event, profile);
+          setActiveEventId(roomEvent.id);
+        } else {
+          await checkInToEvent(event.id, profile);
+          setActiveEventId(event.id);
+        }
+      } catch (err) {
+        const msg = err instanceof Error ? err.message : 'Check-in failed.';
+        setError(msg);
+        throw err;
+      } finally {
+        setBusy(false);
+      }
+    },
+    [isDemoMode, profile, setActiveEventId]
+  );
+
+  const refreshNearbyEvents = useCallback(
+    async (maxDistanceKm = 80, citySlug?: string) => {
+      return storeRefreshNearbyEvents(maxDistanceKm, { citySlug, isDemoMode });
+    },
+    [storeRefreshNearbyEvents, isDemoMode]
+  );
+
+  const selectLumaCity = useCallback(
+    async (citySlug: string) => {
+      return storeSelectLumaCity(citySlug, { isDemoMode });
+    },
+    [storeSelectLumaCity, isDemoMode]
+  );
+
+  const syncLumaCalendar = useCallback(
+    async (rawInput: string) => {
+      return storeSyncLumaCalendar(rawInput, { isDemoMode });
+    },
+    [storeSyncLumaCalendar, isDemoMode]
   );
 
   const handleJoinByCode = useCallback(
@@ -212,10 +268,17 @@ export function useEventArena() {
     myCheckIn,
     busy,
     loadingNearby,
+    selectedLumaCity,
+    nearbyCityLabel,
+    lumaLiveSynced,
+    hasGpsFix,
     error,
     refreshNearbyEvents,
+    selectLumaCity,
+    syncLumaCalendar,
     createAndCheckIn: handleCreateAndCheckIn,
     checkIn: handleCheckIn,
+    checkInDiscovered: handleCheckInDiscovered,
     joinByCode: handleJoinByCode,
     checkOut: handleCheckOut,
     recordOCRCard,
