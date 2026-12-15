@@ -147,11 +147,11 @@ Instead of generic badges, Nodework models networking progression on **real-worl
 |:---|:---|
 | 🪐 **Your Constellation** (`(tabs)/index.tsx`) | Interactive **3D rotating Fibonacci sphere** anchored on `YOU` `(0, 0, 0)` with perspective depth projection, smooth drag + inertia, 2-state **Lavender → Mint** node inspection, and a frosted Bottom Sheet with 1-tap `Direct Chat` & `Exchange ID`. |
 | 📰 **Orbit Feed & Archive** (`(tabs)/feed.tsx`, `event-archive/[id].tsx`) | **Event-scoped, attendee-only** live feed enforced by Supabase RLS. Posting stays open until `23:59` on the event day, then automatically locks into a read-only **Orbit Archive** accessible from the Profile tab's **Past Events** section. |
-| 📡 **Summit Arena & Luma Check-In** (`(tabs)/arena.tsx`) | Three tabs: **`LEADERBOARD`** (`EVENT` \| `ALL-TIME` with Top 3 orbital podium, rolling odometer counters, lilac rank hierarchy, star-colored `pts`, and level-up shockwave), **`ATTENDEES`** (crowd peer verification), and **`CHECK-IN`** (GPS + **Luma Calendar (`lu.ma` / `.ics`)** live city discovery, URL/`.ics` sync, `.ics` export, and **Event Intel Modal** showing C-Level vs. Peers breakdown + *"Your Nodes at This Event"* highlights). |
+| 📡 **Summit Arena & Event Intel** (`(tabs)/arena.tsx`) | Three tabs: **`LEADERBOARD`** (`EVENT` \| `ALL-TIME` with Top 3 orbital podium, rolling odometer counters, lilac rank hierarchy, star-colored `pts`, and level-up shockwave), **`ATTENDEES`** (crowd peer verification), and **`CHECK-IN`** (instant optimistic check-in, city discovery, `.ics` calendar export, **Launch Event Arena** multi-section studio modal, and interactive **Event Intel Modal** with tappable `C-LEVEL / LEADERS / SENIOR / PEERS` role drill-down + *"Your Nodes at This Event"* highlights). |
 | 🔗 **Connect Hub & Universal QR** (`(tabs)/connect.tsx`) | Segmented **`MY NODE PASS`** (scannable Node QR + `SHARE ID`) and **`SCAN & JOIN`** (native `CameraView`, live Web webcam scanner, QR image upload via `jsqr`, and universal manual input). Parses Nodework Peer QRs, Event Orbit QRs, LinkedIn/GitHub/X/Instagram URLs, `BEGIN:VCARD` cards, and plain text. |
 | 💬 **Direct Chat & Contact Payloads** (`chat/[id].tsx`) | 1-on-1 frosted glass chat with meeting provenance badges (`CONNECTED AT ...`), inline **Verified Contact Payload Cards**, and inline photo sharing. |
-| 📜 **Relationship Dossier** (`contact/[id].tsx`) | Full-screen dossier with interactive **`+ LOG NEW INTERACTION`** composer (`COFFEE / MEETUP`, `EVENT CHAT`, `FOLLOW-UP`, `NOTE`), persistent **Private Vault** text notes, and local follow-up notification scheduling. |
-| 👤 **Operator Profile** (`(tabs)/profile.tsx`) | **Neutral View ↔ Adaptive Tier Glow** live theme toggle, Hero Celestial Star card, scrollable `(i)` Tier Info Modal (with Demo-only tier preview), **Past Events Archive**, avatar upload, and full UTF-8 / Turkish character support. |
+| 📜 **Relationship Dossier** (`contact/[id].tsx`) | Full-screen dossier with interactive **`+ LOG NEW INTERACTION`** composer (`COFFEE / MEETUP`, `EVENT CHAT`, `FOLLOW-UP`, `NOTE`), persistent **Private Vault** text notes, local follow-up reminders, and **`REMOVE NODE`** deletion with confirmation modal. |
+| 👤 **Operator Profile & KVKK** (`(tabs)/profile.tsx`) | **Neutral View ↔ Adaptive Tier Glow** live theme toggle, Hero Celestial Star card (starting at **Tier 01 Red Dwarf** for new `0 PTS` accounts), scrollable `(i)` Tier Info Modal, **Past Events Archive**, **6698 Sayılı KVKK Privacy Center**, and **KVKK Madde 11 Permanent Account Deletion** (`DELETE ACCOUNT`). |
 
 ### Hardware & Sensor Integrations
 
@@ -215,7 +215,7 @@ Nodework/
 ├── src/
 │   ├── app/                                   # Expo Router screens
 │   │   ├── _layout.tsx                        # Root layout, font loader & Demo/Supabase boot
-│   │   ├── (auth)/login.tsx                   # Sign In / Create Node + Instant Demo Console
+│   │   ├── (auth)/login.tsx                   # Sign In / Sign Up (required validation + KVKK consents)
 │   │   ├── (tabs)/
 │   │   │   ├── _layout.tsx                    # 5-tab bar (Focus, Feed, Events, Connect, Profile)
 │   │   │   ├── index.tsx                      # Your Constellation (3D Sphere + Bottom Sheet)
@@ -223,13 +223,14 @@ Nodework/
 │   │   │   ├── arena.tsx                      # Summit Arena (Leaderboard, Attendees, Check-In)
 │   │   │   ├── connect.tsx                    # My Node Pass, Universal QR Scanner & OCR
 │   │   │   ├── contacts.tsx                   # Searchable Nodes & Scanned Contacts Directory
-│   │   │   └── profile.tsx                    # Theme Toggle, Celestial Tier & Past Events Archive
+│   │   │   └── profile.tsx                    # Theme Toggle, Celestial Tier, Archive & KVKK Delete
 │   │   ├── chat/[id].tsx                      # 1-on-1 Direct Chat & Verified Contact Payloads
-│   │   ├── contact/[id].tsx                   # Relationship Dossier (Timeline & Private Vault)
+│   │   ├── contact/[id].tsx                   # Relationship Dossier (Timeline, Vault & Remove Node)
 │   │   └── event-archive/[id].tsx             # Read-Only Past Event Feed Archive
 │   ├── components/
 │   │   ├── CelestialStarVisual.tsx            # 5-Tier Astronomical SVG Star visuals
-│   │   ├── arena/EventIntelModal.tsx          # C-Level vs. Peers & "Nodes at This Event" modal
+│   │   ├── arena/                             # EventIntelModal (role drill-down), LaunchEventModal
+│   │   ├── legal/KvkkPrivacyModal.tsx         # 6698 Sayılı KVKK & Bilateral Privacy Center modal
 │   │   ├── connect/WebCameraQrScanner.tsx     # Live Web webcam QR scanner (jsqr)
 │   │   ├── constellation/ConstellationCanvas.tsx  # 3D Fibonacci rotating constellation sphere
 │   │   ├── feed/EventFeedView.tsx             # Active & Archived event feed renderer
@@ -311,8 +312,8 @@ npx expo start -c
 | **v1.0** | 3D Architectural Glass-Block UI + Dual-Mode Theme Engine | ✅ Completed |
 | **v1.0** | Interactive 3D Rotating Constellation Sphere (`YOU` Core + Fibonacci Lattice) | ✅ Completed |
 | **v1.0** | 5-Tier Celestial Star Evolution + Dynamic Points & Realistic Warmth Engine | ✅ Completed |
-| **v1.0** | Summit Arena (`LEADERBOARD`, `ATTENDEES`, `CHECK-IN`) + Event Intel Modal | ✅ Completed |
-| **v1.0** | Luma Calendar (`lu.ma` / `.ics`) Bi-Directional Sync & Export | ✅ Completed |
+| **v1.0** | Summit Arena (`LEADERBOARD`, `ATTENDEES`, `CHECK-IN`), Launch Studio & Interactive Event Intel | ✅ Completed |
+| **v1.0** | 6698 Sayılı KVKK Consent Flow, Privacy Center, Remove Node & Permanent Account Deletion | ✅ Completed |
 | **v1.0** | Event-Scoped Attendee-Only Orbit Feed + Profile Past Events Archive | ✅ Completed |
 | **v1.0** | Universal QR Parser (Nodework, Social, vCard) + Native/Web Camera & Image Upload | ✅ Completed |
 | **v1.0** | Functional Relationship Dossier Timeline + Private Vault Notes + Direct Chat | ✅ Completed |
