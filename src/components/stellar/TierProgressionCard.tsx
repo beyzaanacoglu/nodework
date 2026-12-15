@@ -3,7 +3,11 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { Info, ShieldCheck, Thermometer } from 'lucide-react-native';
 import { colors, fonts, radii, spacing, typography } from '../../theme/theme';
-import { getStellarProgression, getStellarTierById } from '../../constants/stellarTiers';
+import {
+  getStellarProgression,
+  getStellarTierById,
+  STELLAR_TIERS,
+} from '../../constants/stellarTiers';
 import { useActiveTheme } from '../../hooks/useActiveTheme';
 import { useThemeStore } from '../../store/useThemeStore';
 import { useAuthStore } from '../../store/useAuthStore';
@@ -33,11 +37,30 @@ export function TierProgressionCard({
   const isDemoMode = useAuthStore((s) => s.isDemoMode);
   const demoPreviewTierId = useThemeStore((s) => s.demoPreviewTierId);
   const active = useActiveTheme(score);
-  const current =
-    isDemoMode && demoPreviewTierId ? getStellarTierById(demoPreviewTierId) : prog.current;
-  const { next, progress } = prog;
 
-  const pct = Math.max(4, Math.round(progress * 100));
+  const isPreviewOverride = Boolean(isDemoMode && demoPreviewTierId);
+  const current = isPreviewOverride
+    ? getStellarTierById(demoPreviewTierId!)
+    : prog.current;
+
+  const currentIdx = STELLAR_TIERS.findIndex((t) => t.id === current.id);
+  const next = currentIdx >= 0 && currentIdx < STELLAR_TIERS.length - 1
+    ? STELLAR_TIERS[currentIdx + 1]
+    : null;
+
+  // When previewing another tier in Demo Mode, keep displayed PTS consistent with that tier's range (~65%)
+  const displayScore = (() => {
+    if (!isPreviewOverride) return Math.max(0, Math.round(score));
+    if (!next) return Math.max(score, current.minScore + 120);
+    if (score >= current.minScore && score < next.minScore) return Math.round(score);
+    return Math.round(current.minScore + (next.minScore - current.minScore) * 0.65);
+  })();
+
+  const rawPct = next
+    ? ((displayScore - current.minScore) / Math.max(1, next.minScore - current.minScore)) * 100
+    : 100;
+  const progressPercent = Math.max(0, Math.min(100, Math.round(rawPct)));
+  const barWidthPct = progressPercent === 0 ? 0 : Math.max(3, progressPercent);
 
   return (
     <GlassBlockCard rimColor={active.glassRim}>
@@ -91,7 +114,7 @@ export function TierProgressionCard({
                 minimumFontScale={0.75}
                 style={styles.scoreValue}
               >
-                {score}
+                {displayScore}
               </Text>
               <Text style={[typography.telemetryLabel, { flexShrink: 1 }]}>NETWORK PTS</Text>
             </View>
@@ -117,16 +140,23 @@ export function TierProgressionCard({
           <View style={styles.progressHeader}>
             <Text style={[typography.telemetryLabel, { flex: 1, flexShrink: 1 }]}>
               {next
-                ? `${score} / ${next.minScore} PTS TO ${next.name.toUpperCase()}`
-                : `${score} PTS • MAX STELLAR LUMINOSITY`}
+                ? `${displayScore} / ${next.minScore} PTS TO ${next.name.toUpperCase()}`
+                : `${displayScore} PTS • MAX CELESTIAL TIER`}
             </Text>
             <Text style={[typography.telemetryMeta, { color: active.primaryAccent }]}>
-              {Math.round(progress * 100)}%
+              {progressPercent}%
             </Text>
           </View>
 
           <View style={styles.progressTrack}>
-            <View style={{ width: `${pct}%`, height: '100%', overflow: 'hidden', borderRadius: 3 }}>
+            <View
+              style={{
+                width: `${barWidthPct}%`,
+                height: '100%',
+                overflow: 'hidden',
+                borderRadius: 3,
+              }}
+            >
               <Svg width="100%" height="100%" preserveAspectRatio="none" viewBox="0 0 100 8">
                 <Defs>
                   <LinearGradient id="tierBarGrad" x1="0%" y1="0%" x2="100%" y2="0%">
