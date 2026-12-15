@@ -42,7 +42,7 @@ Nodework's networking score mirrors **real-world astrophysical stellar evolution
   - `Leadership / Academia` → `x2.0` (`#EAD298`)
   - `C-Level / Founder` → `x3.0` (`#A5D8E6`)
 - **Depth Bonuses:**
-  - Shared Photo (`+15 PTS`), Audio Memo (`+10 PTS`), Personal Note / Insight (`+5 PTS`).
+  - Shared Photo (`+15 PTS`), Personal Note / Insight (`+5 PTS`).
 - **Anti-Spam & Fairness Locks:**
   1. **Hash Re-Scan Lock:** Contact `email` and `phone` are hashed per `eventId` so re-scanning the same card yields `0` extra points.
   2. **Single Encounter Cap:** Maximum `1` base encounter score per unique person per event.

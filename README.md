@@ -21,7 +21,7 @@ A privacy-first **personal networking app** that turns real-world encounters int
 
 <br/>
 
-[Overview](#-project-overview--motivation) · [Philosophy](#-the-nodework-philosophy) · [Stellar Progression](#-astrophysical-stellar-evolution--event-arena) · [Core Modules](#-core-features--modules) · [Design System](#-uiux-3d-architectural-glass-block--dual-mode-theme) · [Tech Stack](#-tech-stack--architecture) · [Setup](#-setup--installation)
+[Overview](#-project-overview--motivation) · [Philosophy](#-the-nodework-philosophy) · [Stellar Evolution](#-astrophysical-stellar-evolution--scoring) · [Core Modules](#-core-features--modules) · [Design System](#-uiux-3d-architectural-glass-block--dual-mode-theme) · [Tech Stack](#-tech-stack--architecture) · [Setup](#-setup--installation)
 
 <br/>
 
@@ -43,11 +43,11 @@ In a hyper-connected digital world, we struggle most to nurture the relationship
 
 | Challenge | Nodework's Solution |
 |:---|:---|
-| 🔇 Contacts get lost in flat alphabetical lists | **Focus Constellation** — an interactive orbital star-chart with animated vector locking |
-| 🤝 Connections are unilateral & superficial | **Bilateral Handshake Protocol** — connections form ONLY with mutual QR / 6-digit code approval |
-| 📝 Context fades after conferences & meetups | **Relationship Timeline + Hardware Capture** — auto GPS venue tags, OCR card reader & 15s voice memos |
+| 🔇 Contacts get lost in flat alphabetical lists | **Your Constellation** — an interactive 3D rotating Fibonacci sphere centered on `YOU` |
+| 🤝 Connections are unilateral & superficial | **Organic Connection Engine** — bilateral QR / Event Orbit / Resonance-driven links with zero cold search |
+| 📝 Context fades after conferences & meetups | **Relationship Dossier** — persistent interaction timeline, auto GPS venue tags & Private Vault text notes |
 | 🔓 Personal notes shouldn't leak to peers | **Collaborative vs. Strictly Private Data Planes** enforced by PostgreSQL Row Level Security (RLS) |
-| 🧊 Breaking the ice at summits is intimidating | **Event Arena & Stellar Evolution** — isolated per-event rooms, live role radar, crowd verification & astrophysical tiers |
+| 🧊 Breaking the ice at summits is intimidating | **Summit Arena & Luma Calendar Sync** — live Luma/`.ics` event check-in, Event Intel radar, attendee-only feeds & stellar tiers |
 
 <br/>
 
@@ -63,14 +63,15 @@ In a hyper-connected digital world, we struggle most to nurture the relationship
 │                                                                │
 │   No username search. No cold requests. No one-sided follows.  │
 │                                                                │
-│   A Node forms ONLY through real-time, bilateral consent       │
-│   (Dynamic QR Scan or 6-Digit Shared Handshake Code).          │
+│   A Node forms ONLY through organic context:                   │
+│   Universal QR Scan, Verified Node ID Exchange, Event Orbit    │
+│   Check-In, or Mutual Resonance Milestone (>= 75% Warmth).     │
 └────────────────────────────────────────────────────────────────┘
 ```
 
 ### Collaborative vs. Strictly Private Data Architecture
 
-When two users complete a mutual handshake, Nodework enforces a strict database-level separation via **Supabase Row Level Security (RLS)**:
+When two users connect, Nodework enforces strict database-level separation via **Supabase Row Level Security (RLS)**:
 
 ```
 ┌────────────────────────────────────────────────────────────────┐
@@ -78,7 +79,7 @@ When two users complete a mutual handshake, Nodework enforces a strict database-
 │             public.connections (RLS: participant A/B)          │
 │                                                                │
 │   📸 Mutual meeting photos (shared-photos bucket)              │
-│   📍 Auto-tagged GPS location & meeting context                │
+│   📍 Auto-tagged GPS location & meeting provenance badge       │
 │   📜 Shared Relationship Timeline milestones                   │
 │   💬 1-on-1 Direct Chat & Verified Contact Payloads            │
 └────────────────────────────────────────────────────────────────┘
@@ -87,10 +88,9 @@ When two users complete a mutual handshake, Nodework enforces a strict database-
 │   🔒 YOUR PRIVATE VAULT      │  │   🔒 THEIR PRIVATE VAULT     │
 │  public.private_notes (RLS)  │  │  public.private_notes (RLS)  │
 │                              │  │                              │
-│  💭 Personal notes           │  │  💭 Personal notes           │
-│  🎙️ 15s Private audio memos  │  │  🎙️ 15s Private audio memos  │
-│  ✨ Inspiration quotes       │  │  ✨ Inspiration quotes       │
-│  🏷️ Private tags & priority  │  │  🏷️ Private tags & priority  │
+│  💭 Personal text notes      │  │  💭 Personal text notes      │
+│  ✨ Key takeaways & quotes   │  │  ✨ Key takeaways & quotes   │
+│  🏷️ Private tags & reminders │  │  🏷️ Private tags & reminders │
 │                              │  │                              │
 │  Visible ONLY to auth.uid()  │  │  Visible ONLY to auth.uid()  │
 └──────────────────────────────┘  └──────────────────────────────┘
@@ -102,45 +102,38 @@ When two users complete a mutual handshake, Nodework enforces a strict database-
 
 <br/>
 
-## 🌌 Astrophysical Stellar Evolution & Event Arena
+## 🌌 Astrophysical Stellar Evolution & Scoring
 
-Instead of arbitrary game badges, Nodework models networking progression on **real-world astrophysical stellar evolution (surface temperature & luminosity spectrum)**. Users begin in a warm, low-pressure orbit and ascend toward luminous pearl white and glacier blue-white as they cultivate authentic relationships.
+Instead of generic badges, Nodework models networking progression on **real-world astrophysical stellar evolution (surface temperature & luminosity spectrum)**. Every tier is rendered as a custom SVG astronomical star (`CelestialStarVisual.tsx`), evolving from a compact crimson **Red Dwarf** to a hyper-luminous **Blue-White Giant**.
 
-### 5-Tier Stellar Spectrum (`src/constants/stellarTiers.ts`)
+### 5-Tier Celestial Star Spectrum (`src/constants/stellarTiers.ts`)
 
-| Tier | Stellar Class | Score Range | Role Tag | Spectrum | Simulated Temp |
+| Tier | Stellar Class | Score Range | Role Tag | Star Spectrum | Simulated Temp |
 |:---:|:---|:---:|:---|:---:|:---:|
-| **01** | **Red Dwarf** | `0 – 49 PTS` | `EARLY ORBITER` | `#D98A8C` Soft Terracotta | `< 3,500 K` · M-Class |
-| **02** | **Orange Star** | `50 – 149 PTS` | `ACTIVE ORBITER` | `#E5A97B` Warm Apricot | `3,500 K – 5,000 K` · K-Class |
-| **03** | **Yellow Star** | `150 – 299 PTS` | `CONNECTOR NODE` | `#EAD298` Champagne Gold | `5,000 K – 6,000 K` · G-Class |
-| **04** | **White Star** | `300 – 599 PTS` | `ECOSYSTEM RESONATOR` | `#F4F7F6` Pearl Alabaster | `7,500 K – 10,000 K` · A-Class |
-| **05** | **Blue-White Giant** | `600+ PTS` | `SYSTEM ARCHITECT` | `#A5D8E6` Glacier Ice | `> 30,000 K` · O/B-Class |
+| **01** | **Red Dwarf** | `0 – 49 PTS` | `EARLY ORBITER` | `#EF4444` Crimson Plasma | `< 3,500 K` · M-Class |
+| **02** | **Orange Star** | `50 – 149 PTS` | `ACTIVE ORBITER` | `#FB923C` Warm Amber | `3,500 K – 5,000 K` · K-Class |
+| **03** | **Yellow Star** | `150 – 299 PTS` | `CONNECTOR NODE` | `#FACC15` Solar Gold | `5,000 K – 6,000 K` · G-Class |
+| **04** | **White Star** | `300 – 599 PTS` | `ECOSYSTEM RESONATOR` | `#F8FAFC` Luminous Chrome | `7,500 K – 10,000 K` · A-Class |
+| **05** | **Blue-White Giant** | `600+ PTS` | `SYSTEM ARCHITECT` | `#38BDF8` Electric Sapphire | `> 30,000 K` · O/B-Class |
 
-### Transparent Scoring Engine (`src/utils/scoringEngine.ts`)
+### Dynamic Network Points & Realistic Warmth Engine (`src/utils/warmthAndPoints.ts`)
 
-```
-Encounter Score = (10 Base PTS × Role Multiplier) + Depth Bonuses
-```
+- **Encounter Formula:** `Encounter Score = (10 Base PTS × Role Multiplier) + Depth Bonuses`
+  - **Role Multipliers:** `Peer / Student` (`x1.0`), `Senior / Expert` (`x1.5`), `Leadership / Academia` (`x2.0`), `C-Level / Founder` (`x3.0`).
+  - **Depth Bonuses:** Shared Photo (`+15 PTS`), Personal Note / Insight (`+5 PTS`).
+- **Live Network Progression:**
+  - Verified Nodework Peer QR: **`+25 NETWORK PTS`**
+  - Exchange ID / Share ID: **`+20 NETWORK PTS`** (+8% peer Warmth & Timeline entry, duplicate-guarded)
+  - Event Orbit Check-In: **`+20 NETWORK PTS`**
+  - External Social / vCard QR Saved: **`+15 NETWORK PTS`**
+  - Timeline Interaction or Vault Note Logged: **`+10 NETWORK PTS`** (+5%–6% Warmth)
+  - Post Resonate: **`+5 NETWORK PTS`** (+5% Warmth; unlocks Direct Chat toast at `>= 75%`)
+- **Context-Aware Initial Warmth:** Newly added connections start at realistic baselines (`28%` external QR, `32%` event orbit, `42%` peer QR) plus shared-event and interest modifiers instead of static numbers.
 
-- **Role Multipliers** *(auto-detected from OCR card or profile title)*:
-  - `Peer / Student` → **`x1.0`** (`#D98A8C`)
-  - `Senior / Expert` → **`x1.5`** (`#E5A97B`)
-  - `Leadership / Academia` *(Director, VP, Manager, Prof., Dr.)* → **`x2.0`** (`#EAD298`)
-  - `C-Level / Founder` *(CEO, CTO, CFO, Founder, Co-Founder)* → **`x3.0`** (`#A5D8E6`)
-- **Relationship Depth Bonuses** *(prevents passive card hoarding)*:
-  - 📸 Shared Photo Added: **`+15 PTS`**
-  - 🎙️ Audio Memo Recorded: **`+10 PTS`**
-  - 💭 Personal Note / Insight: **`+5 PTS`**
-- **Example:** Student connects with a CTO + Shared Photo + Audio Memo → **`(10 × 3.0) + 15 + 10 = 55 PTS`**.
-
-### Isolated Event Arenas & Fairness Protocol
-- **Per-Event Isolation:** Small campus meetups and large tech summits live in separate `events/{id}` arenas so leaderboards stay fair.
-- **Live Role Radar & GPS Check-In:** Discover nearby events via Haversine GPS distance, preview live attendee breakdown (*e.g., 18 C-Level, 34 Leaders*), and check in with a **`GPS & SESSION VERIFIED`** badge.
-- **Crowd-Verified Presence:** Attendees can verify peers at the same event (*"11 Confirmed · 9 Networked"*) and earn community verification points.
-- **Anti-Spam Locks:**
-  1. **Hash Re-Scan Lock:** Contact `email`/`phone` hashed per `eventId` so re-scanning yields `0` duplicate points.
-  2. **Single Encounter Cap:** Maximum `1` base score per unique person per event.
-  3. **Privacy-Preserving Leaderboard:** Only scores, ranks, and counts are public — **never** who you connected with or your private notes.
+### Anti-Spam & Fairness Protocol
+1. **Hash Re-Scan Lock:** Contact `email`/`phone` is hashed per `eventId` so re-scanning yields `0` duplicate points.
+2. **Single Encounter Cap:** Maximum `1` base encounter score per unique person per event.
+3. **Privacy-Preserving Leaderboard:** Only scores, ranks, and counts are public — **never** who you connected with or your private notes.
 
 <br/>
 
@@ -152,23 +145,23 @@ Encounter Score = (10 Base PTS × Role Multiplier) + Depth Bonuses
 
 | Module | Highlights |
 |:---|:---|
-| 🪐 **Focus Constellation** (`(tabs)/index.tsx`) | Interactive orbital star-chart with your profile at center, 7–8 priority nodes orbiting, smooth **Lavender → Mint** vector animation on tap, and a frosted Bottom Sheet drawer with 1-tap `Direct Chat` & `Exchange ID`. |
-| 📰 **Orbit Feed** (`(tabs)/feed.tsx`) | LinkedIn-style social updates inside 3D Glass-Block cards with corner-framed conference photos, photo composer, and minimalist `Resonate`, `Comment`, and `Link Orbit` actions. |
-| 📡 **Event Arena** (`(tabs)/arena.tsx`) | Live GPS event discovery, active check-in HUD, role breakdown radar, 3D `TierProgressionCard`, `ScoreBreakdownSheet`, per-event Leaderboard, Crowd Verification Radar, and 5-second **Lilac Glass-Block Toast** on leave. |
-| 🔗 **Connect Hub** (`(tabs)/connect.tsx`) | Dynamic QR generator & `CameraView` scanner, 6-digit bilateral code handshake with 5-minute TTL, and **OCR.space Business Card / Name Badge Scanner** with automatic seniority scoring. |
-| 💬 **Direct Chat & Contact Payloads** (`chat/[id].tsx`) | 1-on-1 frosted glass chat with inline **Verified Contact Payload Cards** (1-tap copy Phone, Email, LinkedIn/Portfolio, and Event Met Context) plus inline photo sharing. |
-| 📜 **Relationship Dossier** (`contact/[id].tsx`) | Full-screen contact view separating `SHARED` vs. `PRIVATE` timeline events, **15-second Quick Audio Memo Recorder** (`expo-audio`), personal notes, inspiration quotes, and local follow-up notification scheduling. |
-| 👤 **Operator Profile** (`(tabs)/profile.tsx`) | **Neutral View ↔ Adaptive Tier Glow** live theme toggle, Hero 3D Stellar Progression card, avatar upload, verified contact status, and system diagnostics. |
+| 🪐 **Your Constellation** (`(tabs)/index.tsx`) | Interactive **3D rotating Fibonacci sphere** anchored on `YOU` `(0, 0, 0)` with perspective depth projection, smooth drag + inertia, 2-state **Lavender → Mint** node inspection, and a frosted Bottom Sheet with 1-tap `Direct Chat` & `Exchange ID`. |
+| 📰 **Orbit Feed & Archive** (`(tabs)/feed.tsx`, `event-archive/[id].tsx`) | **Event-scoped, attendee-only** live feed enforced by Supabase RLS. Posting stays open until `23:59` on the event day, then automatically locks into a read-only **Orbit Archive** accessible from the Profile tab's **Past Events** section. |
+| 📡 **Summit Arena & Luma Check-In** (`(tabs)/arena.tsx`) | Three tabs: **`LEADERBOARD`** (`EVENT` \| `ALL-TIME` with Top 3 orbital podium, rolling odometer counters, lilac rank hierarchy, star-colored `pts`, and level-up shockwave), **`ATTENDEES`** (crowd peer verification), and **`CHECK-IN`** (GPS + **Luma Calendar (`lu.ma` / `.ics`)** live city discovery, URL/`.ics` sync, `.ics` export, and **Event Intel Modal** showing C-Level vs. Peers breakdown + *"Your Nodes at This Event"* highlights). |
+| 🔗 **Connect Hub & Universal QR** (`(tabs)/connect.tsx`) | Segmented **`MY NODE PASS`** (scannable Node QR + `SHARE ID`) and **`SCAN & JOIN`** (native `CameraView`, live Web webcam scanner, QR image upload via `jsqr`, and universal manual input). Parses Nodework Peer QRs, Event Orbit QRs, LinkedIn/GitHub/X/Instagram URLs, `BEGIN:VCARD` cards, and plain text. |
+| 💬 **Direct Chat & Contact Payloads** (`chat/[id].tsx`) | 1-on-1 frosted glass chat with meeting provenance badges (`CONNECTED AT ...`), inline **Verified Contact Payload Cards**, and inline photo sharing. |
+| 📜 **Relationship Dossier** (`contact/[id].tsx`) | Full-screen dossier with interactive **`+ LOG NEW INTERACTION`** composer (`COFFEE / MEETUP`, `EVENT CHAT`, `FOLLOW-UP`, `NOTE`), persistent **Private Vault** text notes, and local follow-up notification scheduling. |
+| 👤 **Operator Profile** (`(tabs)/profile.tsx`) | **Neutral View ↔ Adaptive Tier Glow** live theme toggle, Hero Celestial Star card, scrollable `(i)` Tier Info Modal (with Demo-only tier preview), **Past Events Archive**, avatar upload, and full UTF-8 / Turkish character support. |
 
 ### Hardware & Sensor Integrations
 
 | Hardware / API | Purpose | Package |
 |:---:|:---|:---|
-| 📷 **Camera + OCR** | QR handshake scanning + Business Card / Badge text extraction | `expo-camera`, `expo-image-picker`, OCR.space API |
-| 🎙️ **Microphone** | 10–15s private voice memos stored in private Storage bucket | `expo-audio` |
-| 📍 **GPS + Geocoding** | Automatic *"Where we met"* tagging & 500m Event Arena geofence verification | `expo-location` |
-| 🔔 **Local Notifications** | Smart follow-up reminders (3-day, 6-month milestone, LinkedIn nudges) | `expo-notifications`, `expo-linking` |
-| 📳 **Haptics** | Tactile feedback on constellation vector lock, resonates & theme switches | `expo-haptics` |
+| 📷 **Camera + QR + OCR** | Live native & web QR scanning, QR image upload decoding, and Business Card OCR | `expo-camera`, `expo-image-picker`, `jsqr`, OCR.space API |
+| 📍 **GPS + Geocoding** | Automatic *"Where we met"* tagging, Haversine distance & geofence verification | `expo-location` |
+| 📅 **Luma Calendar & iCal** | Live `lu.ma` city/calendar sync, RFC 5545 `.ics` import & bi-directional `.ics` export | `lumaCalendarService.ts`, `expo-linking` |
+| 🔔 **Local Notifications** | Smart follow-up reminders (3-day, 6-month milestone, LinkedIn nudges) | `expo-notifications` |
+| 📳 **Haptics** | Tactile feedback on constellation selection, resonates, rank climbs & theme switches | `expo-haptics` |
 
 <br/>
 
@@ -178,18 +171,15 @@ Encounter Score = (10 Base PTS × Role Multiplier) + Depth Bonuses
 
 ## 🎨 UI/UX: 3D Architectural Glass-Block & Dual-Mode Theme
 
-Nodework implements a **3D Architectural Glass-Block (Cam Tuğla)** design system over a deep midnight-slate cosmos (`#090E18` → `#11192A`):
+Nodework implements a **3D Architectural Glass-Block** design system over a deep midnight-slate cosmos (`#090E18` → `#11192A`), built with `SafeAreaView` and `useWindowDimensions()` for clean fit across narrow mobile (`320px–375px`) and web viewports:
 
-- **3D Glass-Block Cards (`GlassBlockCard.tsx`):** `expo-blur` (`intensity: 45`, `tint="dark"`), `1.5px` specular outer rim (`16px` radius), `3px` recessed refractive channel, `1px` inner frosted hairline (`12px` radius), and diagonal SVG glass sheen gradient.
-- **Volumetric 3D Satin Planets (`StellarPlanetOrb.tsx`):** Top-left directional radial shading, clipped atmospheric bands, depth-layered translucent rings (back + front arcs), and **3-layer optical orbital axis dots**.
+- **3D Glass-Block Cards (`GlassBlockCard.tsx`):** `expo-blur` (`tint="dark"`), `16px` rounded corners, specular pearlescent rim borders, and diagonal SVG glass sheen.
+- **Custom SVG Celestial Stars (`CelestialStarVisual.tsx`):** Distinct astronomical star illustrations for all 5 tiers used consistently across Profile, the `(i)` Tier Info Modal, and the Leaderboard.
 - **Dual-Mode Theme Engine (`useThemeStore.ts` + `useActiveTheme.ts`):**
   - **Mode A — Neutral Minimalist Pearl-Silver (Default):** Calm monochrome silver-slate glass across all screens regardless of rank.
-  - **Mode B — Adaptive Tier Glow (Optional Toggle):** Glass bevels, planet atmosphere, avatar rings, progress bar, and active tab tints dynamically shift to match your current Stellar Tier.
-  - **Global Separation Rule:** Unselected tabs & general accents remain in **Muted Steel Slate (`#5C82A6`)** so Tier 05 Glacier Ice Blue (`#A5D8E6`) stays exclusive.
-- **2-State Node Color System:**
-  - `nodeDefault`: **`#C4B5FD`** (Soft Lavender Mist) for resting orbit dots & constellation vectors.
-  - `nodeSelected`: **`#6EE7B7`** (Luminous Mint) with `#FFFFFF` `4px` inner core and 25% soft radial glow when tapped/inspected.
-- **Typography:** `SpaceGrotesk_700Bold` (`-0.5` tracking) for headings & planet titles; `JetBrainsMono_400Regular` (`tabular-nums`) for scores, temperatures, timestamps, and contact numbers.
+  - **Mode B — Adaptive Tier Glow (Optional Toggle):** Glass rims, avatar rings, progress bars, and accents dynamically shift to match your active Celestial Star tier.
+- **2-State Node Color System:** `#C4B5FD` (Soft Lavender) for resting orbit nodes and `#6EE7B7` (Luminous Mint) when tapped/inspected; lilac-purple opacity hierarchy (`#D8B4FE` → muted violet) for Leaderboard ranks.
+- **Typography:** `SpaceGrotesk_700Bold` (`-0.5` tracking) for headings & titles; `JetBrainsMono_400Regular` (`tabular-nums`) for scores, temperatures, multipliers, and timestamps.
 
 <br/>
 
@@ -201,13 +191,13 @@ Nodework implements a **3D Architectural Glass-Block (Cam Tuğla)** design syste
 
 | Layer | Technology |
 |:---|:---|
-| **Mobile Framework** | React Native `0.88` + Expo `SDK 58` + Expo Router |
+| **Mobile & Web Framework** | React Native `0.88` + Expo `SDK 58` + Expo Router |
 | **Language** | TypeScript `6.x` (strict mode, `0` type errors) |
 | **Backend & Database** | **Supabase** — PostgreSQL, Row Level Security (RLS), Supabase Realtime |
-| **Authentication & Storage** | Supabase Auth (`AsyncStorage` session persistence) + Supabase Storage (`avatars`, `shared-photos`, `private-audio-memos`) |
+| **Authentication & Storage** | Supabase Auth (`AsyncStorage` session persistence) + Supabase Storage (`avatars`, `shared-photos`) |
 | **State Management** | Zustand (`useAuthStore`, `useNetworkStore`, `useEventArenaStore`, `useThemeStore`) |
 | **Graphics & Motion** | `react-native-svg`, `expo-blur`, `react-native-reanimated`, `react-native-gesture-handler`, `@gorhom/bottom-sheet`, `lucide-react-native` |
-| **OCR Engine** | OCR.space API (Engine 2, TR/EN heuristic business card parser) |
+| **QR & OCR** | `expo-camera`, `jsqr` (web webcam & image upload), OCR.space API (TR/EN business card parser) |
 
 <br/>
 
@@ -221,32 +211,41 @@ Nodework implements a **3D Architectural Glass-Block (Cam Tuğla)** design syste
 Nodework/
 ├── GEMINI.md                                  # Design system specification
 ├── supabase/
-│   └── schema.sql                             # Full PostgreSQL schema, RLS, Storage & Realtime
+│   └── schema.sql                             # PostgreSQL schema, RLS, Storage & Realtime
 ├── src/
 │   ├── app/                                   # Expo Router screens
-│   │   ├── _layout.tsx                        # Root layout, font loader & auto Demo/Supabase boot
+│   │   ├── _layout.tsx                        # Root layout, font loader & Demo/Supabase boot
 │   │   ├── (auth)/login.tsx                   # Sign In / Create Node + Instant Demo Console
 │   │   ├── (tabs)/
 │   │   │   ├── _layout.tsx                    # 5-tab bar (Focus, Feed, Events, Connect, Profile)
-│   │   │   ├── index.tsx                      # Focus Constellation + Bottom Sheet drawer
-│   │   │   ├── feed.tsx                       # Orbit Feed (LinkedIn-style updates + photos)
-│   │   │   ├── arena.tsx                      # Event Arena (GPS check-in, Leaderboard, Verify, Toast)
-│   │   │   ├── connect.tsx                    # QR Handshake, 6-Digit Code & OCR Card Scanner
-│   │   │   ├── contacts.tsx                   # Searchable Nodes & OCR Cards Directory
-│   │   │   └── profile.tsx                    # Dual-Mode Theme Toggle, Tier Card & Operator Profile
+│   │   │   ├── index.tsx                      # Your Constellation (3D Sphere + Bottom Sheet)
+│   │   │   ├── feed.tsx                       # Event-Scoped Orbit Feed (Attendee-Only)
+│   │   │   ├── arena.tsx                      # Summit Arena (Leaderboard, Attendees, Check-In)
+│   │   │   ├── connect.tsx                    # My Node Pass, Universal QR Scanner & OCR
+│   │   │   ├── contacts.tsx                   # Searchable Nodes & Scanned Contacts Directory
+│   │   │   └── profile.tsx                    # Theme Toggle, Celestial Tier & Past Events Archive
 │   │   ├── chat/[id].tsx                      # 1-on-1 Direct Chat & Verified Contact Payloads
-│   │   └── contact/[id].tsx                   # Full Relationship Dossier (Timeline, Vault, Audio)
+│   │   ├── contact/[id].tsx                   # Relationship Dossier (Timeline & Private Vault)
+│   │   └── event-archive/[id].tsx             # Read-Only Past Event Feed Archive
 │   ├── components/
-│   │   ├── ui/                                # GlassBlockCard, CosmosBackdrop, LilacGlassToast, etc.
-│   │   ├── stellar/                           # StellarPlanetOrb, TierProgressionCard, ScoreBreakdownSheet
-│   │   └── constellation/                     # ConstellationCanvas (2-State Lavender -> Mint vectors)
+│   │   ├── CelestialStarVisual.tsx            # 5-Tier Astronomical SVG Star visuals
+│   │   ├── arena/EventIntelModal.tsx          # C-Level vs. Peers & "Nodes at This Event" modal
+│   │   ├── connect/WebCameraQrScanner.tsx     # Live Web webcam QR scanner (jsqr)
+│   │   ├── constellation/ConstellationCanvas.tsx  # 3D Fibonacci rotating constellation sphere
+│   │   ├── feed/EventFeedView.tsx             # Active & Archived event feed renderer
+│   │   ├── leaderboard/TelemetryLeaderboardView.tsx # Podium, odometers & rank animations
+│   │   ├── stellar/                           # TierProgressionCard, ScoreBreakdownSheet
+│   │   └── ui/                                # GlassBlockCard, CosmosBackdrop, LilacGlassToast
 │   ├── constants/stellarTiers.ts              # 5-Tier Astrophysical Spectrum config
-│   ├── utils/                                 # scoringEngine.ts & calculateNetworkScore.ts
+│   ├── utils/                                 # qrParser, qrImageDecoder, warmthAndPoints,
+│   │                                          # exchangeId, orbitLeaderboard, eventLifecycle,
+│   │                                          # demoPersistence, scoringEngine
 │   ├── services/                              # supabase, auth, connection, privateData, handshake,
-│   │                                          # eventArena, feed, chat, location, audio, ocr, notifications
+│   │                                          # eventArena, lumaCalendar, feed, chat, location,
+│   │                                          # ocr, notifications, storageHelper
 │   ├── store/                                 # Zustand stores (Auth, Network, EventArena, Theme)
 │   ├── hooks/                                 # useActiveTheme, useEventArena, useConnectionDetail,
-│   │                                          # useHandshake, useAudioMemoRecorder, useOCRScanner
+│   │                                          # useHandshake, useOCRScanner, useResponsiveLayout
 │   ├── theme/theme.ts                         # Colors, typography, glass & 2-state node tokens
 │   ├── types/models.ts                        # Domain TypeScript interfaces
 │   └── data/demoData.ts                       # Rich mock telemetry dataset for instant preview
@@ -271,9 +270,9 @@ cd nodework
 npm install --legacy-peer-deps
 ```
 
-### 2. Instant Preview (Demo Telemetry Mode — No Keys Required)
+### 2. Instant Preview (Demo Mode — No Keys Required)
 
-If `.env` is empty, Nodework automatically boots into **Mock / Demo Telemetry Mode** with 8 orbiting Focus nodes, a live Event Arena (18 C-Levels), Leaderboard, Orbit Feed, Direct Chat with Verified Contact Payloads, and 3D Stellar Evolution planets:
+If `.env` is empty, Nodework automatically boots into **Demo Mode** with `AsyncStorage` persistence across reloads, 8 orbiting 3D Constellation nodes, a live Summit Arena with Luma Calendar discovery, Event Intel inspection, Orbit Feed & Past Events Archive, and Direct Chat:
 
 ```bash
 npx expo start
@@ -284,7 +283,7 @@ Scan the QR code with **Expo Go** (Android) or **Camera** (iOS), or run `npx exp
 ### 3. Connect Live Supabase Backend (~2 Minutes, Free Tier)
 
 1. Create a free project at [supabase.com](https://supabase.com/).
-2. Open **SQL Editor → New Query**, paste the entire [`supabase/schema.sql`](./supabase/schema.sql), and click **Run** (creates all 15 tables, RLS policies, Storage buckets, and Realtime publications).
+2. Open **SQL Editor → New Query**, paste [`supabase/schema.sql`](./supabase/schema.sql), and click **Run** (creates all tables, RLS policies, Storage buckets, and Realtime publications).
 3. Copy `.env.example` to `.env` and fill in your credentials from **Project Settings → API** (plus your free key from [ocr.space/ocrapi/freekey](https://ocr.space/ocrapi/freekey)):
 
 ```env
@@ -310,12 +309,14 @@ npx expo start -c
 | Phase | Milestone | Status |
 |:---:|:---|:---:|
 | **v1.0** | 3D Architectural Glass-Block UI + Dual-Mode Theme Engine | ✅ Completed |
-| **v1.0** | Focus Constellation + 2-State Optical Node System (`#C4B5FD` → `#6EE7B7`) | ✅ Completed |
-| **v1.0** | 5-Tier Astrophysical Stellar Evolution + Anti-Spam Scoring Engine | ✅ Completed |
-| **v1.0** | Event Arena (GPS Check-In, Role Radar, Crowd Verification, Lilac Toast) | ✅ Completed |
-| **v1.0** | Orbit Feed + Direct Chat with Verified Contact Payloads | ✅ Completed |
-| **v1.0** | Supabase PostgreSQL + RLS + Realtime + Storage Migration | ✅ Completed |
-| **v1.0** | Camera QR/OCR, 15s Audio Memos, GPS Tagging & Local Notifications | ✅ Completed |
+| **v1.0** | Interactive 3D Rotating Constellation Sphere (`YOU` Core + Fibonacci Lattice) | ✅ Completed |
+| **v1.0** | 5-Tier Celestial Star Evolution + Dynamic Points & Realistic Warmth Engine | ✅ Completed |
+| **v1.0** | Summit Arena (`LEADERBOARD`, `ATTENDEES`, `CHECK-IN`) + Event Intel Modal | ✅ Completed |
+| **v1.0** | Luma Calendar (`lu.ma` / `.ics`) Bi-Directional Sync & Export | ✅ Completed |
+| **v1.0** | Event-Scoped Attendee-Only Orbit Feed + Profile Past Events Archive | ✅ Completed |
+| **v1.0** | Universal QR Parser (Nodework, Social, vCard) + Native/Web Camera & Image Upload | ✅ Completed |
+| **v1.0** | Functional Relationship Dossier Timeline + Private Vault Notes + Direct Chat | ✅ Completed |
+| **v1.0** | Supabase PostgreSQL + RLS + Realtime + Storage Integration | ✅ Completed |
 | **v1.1** | NFC Tap-to-Connect (EAS Development Build) | 🔜 Next |
 | **v1.2** | End-to-End Encrypted Private Vault & AI Conversation Starters | 📋 Planned |
 | **v2.0** | AR Constellation Spatial Overlay | 🔮 Vision |
