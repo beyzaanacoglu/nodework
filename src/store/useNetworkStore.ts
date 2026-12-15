@@ -8,6 +8,7 @@ import {
   subscribeToReminders,
 } from '../services/notificationService';
 import { FocusNode, FollowUpReminder, ReminderType } from '../types/models';
+import { isSupabaseConfigured, supabase } from '../services/supabase';
 
 export interface SmartNudge {
   connectionId: string;
@@ -30,6 +31,7 @@ interface NetworkState {
   setSearchQuery: (query: string) => void;
   getFilteredNodes: () => FocusNode[];
   upsertNode: (node: FocusNode) => void;
+  removeNode: (nodeId: string) => Promise<void>;
   boostWarmthForPeer: (
     peerUid: string,
     delta: number,
@@ -113,6 +115,41 @@ export const useNetworkStore = create<NetworkState>((set, get) => ({
         focusNodes: selectFocusNetworkNodes(nextAll, 12),
       };
     }),
+
+  removeNode: async (nodeId: string) => {
+    const state = get();
+    const target = state.allNodes.find(
+      (n) => n.connectionId === nodeId || n.peer.uid === nodeId
+    );
+    const targetConnId = target?.connectionId ?? nodeId;
+
+    // 1. Optimistic instant removal from constellation & reminders
+    const nextAll = state.allNodes.filter(
+      (n) => n.connectionId !== targetConnId && n.peer.uid !== nodeId
+    );
+    const nextFocus = selectFocusNetworkNodes(nextAll, 12);
+    const nextNudges = generateSmartNudges(nextAll);
+    const nextReminders = state.reminders.filter((r) => r.connectionId !== targetConnId);
+
+    set({
+      allNodes: nextAll,
+      focusNodes: nextFocus,
+      smartNudges: nextNudges,
+      reminders: nextReminders,
+    });
+
+    // 2. Non-blocking Supabase cleanup (ignores local/external QR nodes like ext_conn_...)
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetConnId);
+    if (isUuid && isSupabaseConfigured() && supabase) {
+      try {
+        await supabase.from('private_notes').delete().eq('connection_id', targetConnId);
+        await supabase.from('connections').delete().eq('id', targetConnId);
+      } catch (err) {
+        console.warn('[NetworkStore] Supabase delete skipped:', err);
+      }
+    }
+  },
 
   boostWarmthForPeer: (peerUid, delta, eventTitle) => {
     const state = get();

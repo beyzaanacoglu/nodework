@@ -24,6 +24,7 @@ import {
   Quote,
   Radio,
   Share2,
+  Trash2,
 } from 'lucide-react-native';
 import { colors, fonts, radii, spacing, typography } from '../../theme/theme';
 import {
@@ -39,6 +40,7 @@ import {
 import { useConnectionDetail } from '../../hooks/useConnectionDetail';
 import { useActiveTheme } from '../../hooks/useActiveTheme';
 import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
+import { useNetworkStore } from '../../store/useNetworkStore';
 import { classifySeniority } from '../../services/eventArenaService';
 import { formatProvenanceBadge } from '../../utils/qrParser';
 import { triggerExchangeId } from '../../utils/exchangeId';
@@ -101,11 +103,14 @@ export default function ContactDossierScreen() {
   const layout = useResponsiveLayout();
 
   const detail = useConnectionDetail(id ?? null);
+  const removeNode = useNetworkStore((s) => s.removeNode);
 
   const [tab, setTab] = useState<DetailTab>('timeline');
   const [notesDraft, setNotesDraft] = useState('');
   const [quoteDraft, setQuoteDraft] = useState('');
   const [eventModalOpen, setEventModalOpen] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const [selectedType, setSelectedType] = useState<TimelineEventType>('coffee');
   const [interactionSummary, setInteractionSummary] = useState('');
   const [newEventShared, setNewEventShared] = useState(true);
@@ -132,6 +137,18 @@ export default function ContactDossierScreen() {
 
   const { node } = detail;
   const isCLevel = classifySeniority(node.peer.title) === 'c_level';
+
+  const handleConfirmDelete = async () => {
+    setDeleting(true);
+    try {
+      await removeNode(node.connectionId);
+      Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
+      setDeleteModalOpen(false);
+      router.replace('/(tabs)');
+    } finally {
+      setDeleting(false);
+    }
+  };
 
   const handleSaveNotes = async () => {
     setSavingNotes(true);
@@ -524,7 +541,64 @@ export default function ContactDossierScreen() {
               </View>
             </GlassBlockCard>
           ) : null}
+
+          {/* Danger Zone: Remove Node from Constellation */}
+          <Pressable
+            onPress={() => {
+              Haptics.selectionAsync().catch(() => {});
+              setDeleteModalOpen(true);
+            }}
+            style={({ pressed }) => [styles.removeNodeBtn, pressed && { opacity: 0.78 }]}
+            accessibilityRole="button"
+            accessibilityLabel={`Remove ${node.peer.displayName} from constellation`}
+          >
+            <Trash2 size={14} color="#F87171" />
+            <Text style={styles.removeNodeText}>REMOVE NODE</Text>
+          </Pressable>
         </ScrollView>
+
+        {/* Confirm Removal Modal (Web & Mobile Safe) */}
+        <TelemetryModal
+          visible={deleteModalOpen}
+          title="Remove from Constellation?"
+          subtitle="PERMANENT ACTION"
+          accent="crimson"
+          onClose={() => {
+            if (!deleting) setDeleteModalOpen(false);
+          }}
+        >
+          <Text style={styles.deleteBody}>
+            This will permanently remove{' '}
+            <Text style={styles.deleteHighlight}>{node.peer.displayName}</Text> and their private
+            vault notes from your network.
+          </Text>
+          <View style={styles.deleteActionsRow}>
+            <TelemetryButton
+              label="CANCEL"
+              onPress={() => setDeleteModalOpen(false)}
+              disabled={deleting}
+              variant="ghost"
+              size="md"
+              style={{ flex: 1 }}
+            />
+            <Pressable
+              onPress={handleConfirmDelete}
+              disabled={deleting}
+              style={({ pressed }) => [
+                styles.confirmDeleteBtn,
+                pressed && { opacity: 0.84 },
+                deleting && { opacity: 0.55 },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Confirm delete node"
+            >
+              <Trash2 size={13} color="#FFFFFF" />
+              <Text style={styles.confirmDeleteText}>
+                {deleting ? 'DELETING...' : 'DELETE NODE'}
+              </Text>
+            </Pressable>
+          </View>
+        </TelemetryModal>
 
         {/* Functional + LOG NEW INTERACTION Modal */}
         <TelemetryModal
@@ -722,6 +796,58 @@ const styles = StyleSheet.create({
     fontSize: 10,
     letterSpacing: 0.6,
     color: colors.textSecondary,
+  },
+  removeNodeBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 12,
+    borderRadius: radii.md,
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.36)',
+    backgroundColor: 'rgba(239, 68, 68, 0.08)',
+    marginTop: spacing.xs,
+  },
+  removeNodeText: {
+    fontFamily: fonts.mono,
+    fontSize: 11.5,
+    letterSpacing: 0.9,
+    color: '#F87171',
+  },
+  deleteBody: {
+    fontSize: 13.5,
+    lineHeight: 20,
+    color: colors.textSecondary,
+  },
+  deleteHighlight: {
+    fontFamily: fonts.heading,
+    color: colors.textPrimary,
+  },
+  deleteActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginTop: spacing.xs,
+  },
+  confirmDeleteBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 44,
+    borderRadius: radii.sm,
+    backgroundColor: '#EF4444',
+    borderWidth: 1,
+    borderColor: 'rgba(252, 165, 165, 0.45)',
+    paddingHorizontal: 12,
+  },
+  confirmDeleteText: {
+    fontFamily: fonts.mono,
+    fontSize: 11.5,
+    letterSpacing: 0.8,
+    color: '#FFFFFF',
   },
   timelineWrap: { paddingLeft: 4 },
   timelineRow: { flexDirection: 'row', gap: spacing.md },
