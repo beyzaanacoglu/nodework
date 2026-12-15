@@ -9,6 +9,7 @@ import {
   ArrowRight,
   Calendar,
   Camera,
+  Check,
   LogOut,
   Mail,
   MapPin,
@@ -17,6 +18,7 @@ import {
   Radio,
   RotateCcw,
   ShieldCheck,
+  Trash2,
 } from 'lucide-react-native';
 import { colors, fonts, radii, spacing, typography } from '../../theme/theme';
 import {
@@ -27,6 +29,7 @@ import {
   TelemetryBadge,
   TelemetryButton,
   TelemetryInput,
+  TelemetryModal,
 } from '../../components/ui';
 import { useAuthStore } from '../../store/useAuthStore';
 import { useEventArena } from '../../hooks/useEventArena';
@@ -37,6 +40,7 @@ import { useResponsiveLayout } from '../../hooks/useResponsiveLayout';
 import { isSupabaseConfigured } from '../../services/supabase';
 import { isOCRConfigured } from '../../services/ocrService';
 import { ScoreBreakdownSheet, TierProgressionCard } from '../../components/stellar';
+import { KvkkPrivacyModal } from '../../components/legal/KvkkPrivacyModal';
 import { formatEventDate } from '../../utils/eventLifecycle';
 
 export default function ProfileScreen() {
@@ -47,6 +51,7 @@ export default function ProfileScreen() {
   const updateProfile = useAuthStore((s) => s.updateProfile);
   const uploadAvatar = useAuthStore((s) => s.uploadAvatar);
   const signOut = useAuthStore((s) => s.signOut);
+  const deleteAccount = useAuthStore((s) => s.deleteAccount);
   const resetDemoData = useAuthStore((s) => s.resetDemoData);
   const { myLeaderboardEntry, myCheckIn } = useEventArena();
   const pastEvents = useEventArenaStore((s) => s.pastEvents);
@@ -66,6 +71,10 @@ export default function ProfileScreen() {
   const [linkedinUrl, setLinkedinUrl] = useState(profile?.linkedinUrl ?? '');
   const [saving, setSaving] = useState(false);
   const [breakdownOpen, setBreakdownOpen] = useState(false);
+  const [kvkkOpen, setKvkkOpen] = useState(false);
+  const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+  const [deleteConfirmed, setDeleteConfirmed] = useState(false);
+  const [deletingAccount, setDeletingAccount] = useState(false);
   const [saveToastMessage, setSaveToastMessage] = useState<string | null>(null);
 
   useEffect(() => {
@@ -480,6 +489,13 @@ export default function ProfileScreen() {
             </View>
           </GlassBlockCard>
 
+          <TelemetryButton
+            label="KVKK AYDINLATMA METNİ & GİZLİLİK"
+            onPress={() => setKvkkOpen(true)}
+            variant="carbon"
+            icon={<ShieldCheck size={14} color="#D8B4FE" />}
+          />
+
           {isDemoMode ? (
             <TelemetryButton
               label="RESET DEMO DATA"
@@ -499,6 +515,31 @@ export default function ProfileScreen() {
             variant="ghost"
             icon={<LogOut size={14} color={colors.textSecondary} />}
           />
+
+          {/* Danger Zone: KVKK Madde 11 Account Deletion */}
+          <GlassBlockCard rimColor="rgba(239, 68, 68, 0.34)">
+            <View style={{ gap: spacing.sm }}>
+              <Text style={[typography.telemetryLabel, { color: '#F87171' }]}>
+                DANGER ZONE // VERİ VE HESAP YÖNETİMİ
+              </Text>
+              <Text style={typography.telemetryMeta}>
+                6698 sayılı KVKK Madde 11 kapsamında hesabınızı ve tüm verilerinizi kalıcı olarak silebilirsiniz.
+              </Text>
+              <Pressable
+                onPress={() => {
+                  Haptics.selectionAsync().catch(() => {});
+                  setDeleteConfirmed(false);
+                  setDeleteModalOpen(true);
+                }}
+                style={({ pressed }) => [styles.deleteAccountBtn, pressed && { opacity: 0.78 }]}
+                accessibilityRole="button"
+                accessibilityLabel="Delete Account"
+              >
+                <Trash2 size={14} color="#F87171" />
+                <Text style={styles.deleteAccountBtnText}>DELETE ACCOUNT</Text>
+              </Pressable>
+            </View>
+          </GlassBlockCard>
         </ScrollView>
 
         <ScoreBreakdownSheet
@@ -525,6 +566,84 @@ export default function ProfileScreen() {
           }
           onClose={() => setBreakdownOpen(false)}
         />
+
+        <KvkkPrivacyModal visible={kvkkOpen} onClose={() => setKvkkOpen(false)} />
+
+        {/* KVKK Madde 11 Permanent Account Deletion Confirmation Modal */}
+        <TelemetryModal
+          visible={deleteModalOpen}
+          title="Hesabını Kalıcı Olarak Sil?"
+          subtitle="6698 SAYILI KVKK MADDE 11"
+          accent="crimson"
+          onClose={() => {
+            if (!deletingAccount) setDeleteModalOpen(false);
+          }}
+        >
+          <Text style={styles.deleteModalBody}>
+            Bu işlem geri alınamaz. Profil bilgileriniz, oluşturduğunuz tüm bağlantılar (Nodes),
+            özel kasa notlarınız (Private Vault) ve etkinlik check-in kayıtlarınız 6698 sayılı KVKK
+            kapsamında kalıcı olarak silinecektir.
+          </Text>
+
+          <Pressable
+            onPress={() => setDeleteConfirmed((v) => !v)}
+            style={styles.deleteConfirmRow}
+            accessibilityRole="checkbox"
+            accessibilityState={{ checked: deleteConfirmed }}
+          >
+            <View
+              style={[
+                styles.deleteCheckbox,
+                deleteConfirmed && styles.deleteCheckboxChecked,
+              ]}
+            >
+              {deleteConfirmed ? <Check size={12} color="#FFFFFF" strokeWidth={3} /> : null}
+            </View>
+            <Text style={styles.deleteConfirmText}>
+              Tüm verilerimin kalıcı olarak silineceğini onaylıyorum.
+            </Text>
+          </Pressable>
+
+          <View style={styles.deleteModalActions}>
+            <TelemetryButton
+              label="CANCEL"
+              onPress={() => setDeleteModalOpen(false)}
+              disabled={deletingAccount}
+              variant="ghost"
+              size="md"
+              style={{ flex: 1 }}
+            />
+            <Pressable
+              onPress={async () => {
+                if (!deleteConfirmed || deletingAccount) return;
+                setDeletingAccount(true);
+                try {
+                  await deleteAccount();
+                  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(
+                    () => {}
+                  );
+                  setDeleteModalOpen(false);
+                  router.replace('/(auth)/login' as never);
+                } finally {
+                  setDeletingAccount(false);
+                }
+              }}
+              disabled={!deleteConfirmed || deletingAccount}
+              style={({ pressed }) => [
+                styles.permDeleteBtn,
+                (!deleteConfirmed || deletingAccount) && styles.permDeleteBtnDisabled,
+                pressed && deleteConfirmed && { opacity: 0.85 },
+              ]}
+              accessibilityRole="button"
+              accessibilityLabel="Permanently Delete Account"
+            >
+              <Trash2 size={13} color="#FFFFFF" />
+              <Text style={styles.permDeleteBtnText}>
+                {deletingAccount ? 'DELETING...' : 'PERMANENTLY DELETE'}
+              </Text>
+            </Pressable>
+          </View>
+        </TelemetryModal>
 
         <LilacGlassToast
           visible={Boolean(saveToastMessage)}
@@ -644,5 +763,86 @@ const styles = StyleSheet.create({
     fontFamily: fonts.mono,
     fontSize: 11,
     letterSpacing: 0.4,
+  },
+  deleteAccountBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    paddingVertical: 11,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.48)',
+    backgroundColor: 'rgba(239, 68, 68, 0.10)',
+  },
+  deleteAccountBtnText: {
+    fontFamily: fonts.mono,
+    fontSize: 11,
+    letterSpacing: 0.8,
+    color: '#F87171',
+  },
+  deleteModalBody: {
+    fontSize: 13,
+    lineHeight: 19,
+    color: colors.textSecondary,
+  },
+  deleteConfirmRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.sm,
+    padding: spacing.sm + 2,
+    borderRadius: radii.sm,
+    borderWidth: 1,
+    borderColor: 'rgba(239, 68, 68, 0.28)',
+    backgroundColor: 'rgba(239, 68, 68, 0.06)',
+  },
+  deleteCheckbox: {
+    width: 18,
+    height: 18,
+    marginTop: 1,
+    borderRadius: 5,
+    borderWidth: 1.5,
+    borderColor: 'rgba(248, 113, 113, 0.65)',
+    backgroundColor: 'rgba(11, 16, 27, 0.75)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  deleteCheckboxChecked: {
+    backgroundColor: '#EF4444',
+    borderColor: '#EF4444',
+  },
+  deleteConfirmText: {
+    flex: 1,
+    flexShrink: 1,
+    fontSize: 12,
+    lineHeight: 17,
+    color: colors.textPrimary,
+  },
+  deleteModalActions: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  permDeleteBtn: {
+    flex: 1.4,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    height: 44,
+    borderRadius: radii.sm,
+    backgroundColor: '#EF4444',
+    borderWidth: 1,
+    borderColor: 'rgba(252, 165, 165, 0.45)',
+    paddingHorizontal: 10,
+  },
+  permDeleteBtnDisabled: {
+    opacity: 0.42,
+  },
+  permDeleteBtnText: {
+    fontFamily: fonts.mono,
+    fontSize: 10.5,
+    letterSpacing: 0.6,
+    color: '#FFFFFF',
   },
 });

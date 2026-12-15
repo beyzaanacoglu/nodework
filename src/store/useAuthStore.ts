@@ -39,6 +39,21 @@ import { isSupabaseConfigured, supabase } from '../services/supabase';
 
 const DEFAULT_DEMO_NETWORK_PTS = 265;
 
+async function fetchProfileNetworkPts(uid: string): Promise<number> {
+  if (!isSupabaseConfigured() || !supabase) return 0;
+  try {
+    const { data } = await supabase
+      .from('profiles')
+      .select('network_pts')
+      .eq('uid', uid)
+      .maybeSingle();
+    const raw = (data as { network_pts?: number | null } | null)?.network_pts;
+    return typeof raw === 'number' && Number.isFinite(raw) && raw > 0 ? Math.round(raw) : 0;
+  } catch {
+    return 0;
+  }
+}
+
 let demoSyncUnsubscribers: Array<() => void> = [];
 let demoSaveTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -126,6 +141,7 @@ interface AuthState {
   signUp: (payload: SignUpPayload) => Promise<UserProfile>;
   signIn: (email: string, password: string) => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
   refreshProfile: () => Promise<void>;
   updateProfile: (
     updates: Partial<Omit<UserProfile, 'uid' | 'email' | 'createdAt'>>
@@ -137,7 +153,7 @@ interface AuthState {
 export const useAuthStore = create<AuthState>((set, get) => ({
   firebaseUser: null,
   profile: null,
-  networkPts: DEFAULT_DEMO_NETWORK_PTS,
+  networkPts: 0,
   isDemoMode: false,
   initialized: false,
   loading: false,
@@ -147,15 +163,25 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     return subscribeToAuthState(async (user) => {
       if (get().isDemoMode) return;
       if (!user) {
-        set({ firebaseUser: null, profile: null, initialized: true, loading: false });
+        set({
+          firebaseUser: null,
+          profile: null,
+          networkPts: 0,
+          initialized: true,
+          loading: false,
+        });
         return;
       }
       set({ firebaseUser: user, loading: true });
       try {
-        const profile = await getUserProfile(user.id);
-        set({ profile, initialized: true, loading: false });
+        const [profile, networkPts] = await Promise.all([
+          getUserProfile(user.id),
+          fetchProfileNetworkPts(user.id),
+        ]);
+        set({ profile, networkPts, initialized: true, loading: false });
       } catch (err) {
         set({
+          networkPts: 0,
           initialized: true,
           loading: false,
           error: err instanceof Error ? err.message : 'Failed to load profile.',
@@ -309,7 +335,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     try {
       const profile = await authSignUp(payload);
       useThemeStore.getState().setDemoPreviewTier(null);
-      set({ profile, isDemoMode: false, loading: false });
+      set({ profile, networkPts: 0, isDemoMode: false, loading: false });
       return profile;
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Sign up failed.';
@@ -322,8 +348,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     set({ loading: true, error: null });
     try {
       const profile = await authSignIn(email, password);
+      const networkPts = profile ? await fetchProfileNetworkPts(profile.uid) : 0;
       useThemeStore.getState().setDemoPreviewTier(null);
-      set({ profile, isDemoMode: false, loading: false });
+      set({ profile, networkPts, isDemoMode: false, loading: false });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Sign in failed.';
       set({ loading: false, error: message });
@@ -337,7 +364,7 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       stopDemoPersistenceSync();
       useNetworkStore.getState().reset();
       useEventArenaStore.getState().reset();
-      set({ isDemoMode: false, firebaseUser: null, profile: null, loading: false });
+      set({ isDemoMode: false, firebaseUser: null, profile: null, networkPts: 0, loading: false });
       return;
     }
     set({ loading: true, error: null });
@@ -345,12 +372,63 @@ export const useAuthStore = create<AuthState>((set, get) => ({
       await authSignOut();
       useNetworkStore.getState().reset();
       useEventArenaStore.getState().reset();
-      set({ firebaseUser: null, profile: null, loading: false });
+      set({ firebaseUser: null, profile: null, networkPts: 0, loading: false });
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Sign out failed.';
       set({ loading: false, error: message });
       throw err;
     }
+  },
+
+  deleteAccount: async () => {
+    const state = get();
+    const uid = state.profile?.uid ?? state.firebaseUser?.id;
+    const isDemo = state.isDemoMode;
+
+    set({ loading: true, error: null });
+    useThemeStore.getState().setDemoPreviewTier(null);
+    stopDemoPersistenceSync();
+
+    // 1. Purge Supabase user records (KVKK Madde 11) with graceful fallback
+    if (!isDemo && uid && isSupabaseConfigured() && supabase) {
+      try {
+        await Promise.allSettled([
+          supabase.from('private_notes').delete().eq('owner_uid', uid),
+          supabase.from('event_checkins').delete().eq('uid', uid),
+          supabase.from('event_leaderboard').delete().eq('uid', uid),
+          supabase.from('scanned_contacts').delete().eq('user_id', uid),
+          supabase.from('connections').delete().or(`user_a.eq.${uid},user_b.eq.${uid}`),
+        ]);
+        await supabase.from('profiles').delete().eq('uid', uid);
+        try {
+          await supabase.rpc('delete_user_account');
+        } catch {
+          // Optional server-side auth.admin.deleteUser RPC may not be configured
+        }
+      } catch (err) {
+        console.warn('[AuthStore] Supabase account purge warning:', err);
+      }
+
+      try {
+        await authSignOut();
+      } catch {
+        // Ignore signOut error during purge
+      }
+    }
+
+    // 2. Clear local persisted snapshots & reset all Zustand stores
+    await Promise.allSettled([clearDemoPersistence(), clearExchangeIdGuards()]);
+    useNetworkStore.getState().reset();
+    useEventArenaStore.getState().reset();
+
+    set({
+      isDemoMode: false,
+      firebaseUser: null,
+      profile: null,
+      networkPts: 0,
+      loading: false,
+      error: null,
+    });
   },
 
   refreshProfile: async () => {
