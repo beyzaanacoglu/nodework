@@ -1,7 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import {
   Alert,
-  Linking,
   Platform,
   Pressable,
   ScrollView,
@@ -11,11 +10,12 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import * as Haptics from 'expo-haptics';
 import {
   Calendar,
   CalendarPlus,
   CheckCircle2,
-  ExternalLink,
+  ChevronRight,
   Eye,
   MapPin,
   Plus,
@@ -55,7 +55,14 @@ import {
 } from '../../services/lumaCalendarService';
 import { ScoreBreakdownSheet } from '../../components/stellar';
 import { TelemetryLeaderboardView } from '../../components/leaderboard/TelemetryLeaderboardView';
-import { EventIntelModal } from '../../components/arena/EventIntelModal';
+import {
+  EventIntelFilter,
+  EventIntelModal,
+} from '../../components/arena/EventIntelModal';
+import {
+  LaunchEventFormResult,
+  LaunchEventModal,
+} from '../../components/arena/LaunchEventModal';
 import { NodeworkEvent } from '../../types/models';
 
 type ArenaTab = 'leaderboard' | 'verify' | 'discover';
@@ -70,16 +77,15 @@ export default function EventArenaScreen() {
     checkIns,
     verifiedCards,
     nearbyEvents,
+    checkedInEventIds,
     myLeaderboardEntry,
     busy,
     loadingNearby,
     selectedLumaCity,
     nearbyCityLabel,
-    lumaLiveSynced,
     hasGpsFix,
     refreshNearbyEvents,
     selectLumaCity,
-    syncLumaCalendar,
     createAndCheckIn,
     checkInDiscovered,
     joinByCode,
@@ -90,15 +96,11 @@ export default function EventArenaScreen() {
   const [tab, setTab] = useState<ArenaTab>('leaderboard');
   const [joinModalOpen, setJoinModalOpen] = useState(false);
   const [createModalOpen, setCreateModalOpen] = useState(false);
-  const [lumaSyncModalOpen, setLumaSyncModalOpen] = useState(false);
   const [inspectedEvent, setInspectedEvent] = useState<NodeworkEvent | null>(null);
+  const [intelInitialFilter, setIntelInitialFilter] = useState<EventIntelFilter>('all');
   const [breakdownOpen, setBreakdownOpen] = useState(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [eventCodeInput, setEventCodeInput] = useState('');
-  const [newEventName, setNewEventName] = useState('');
-  const [newEventVenue, setNewEventVenue] = useState('');
-  const [lumaInput, setLumaInput] = useState('');
-  const [syncingLuma, setSyncingLuma] = useState(false);
   const [confirmedLocalIds, setConfirmedLocalIds] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
@@ -134,87 +136,113 @@ export default function EventArenaScreen() {
     }
   };
 
-  const handleCreateEvent = async () => {
-    if (!newEventName.trim()) return;
-    if (isDemoMode) {
-      const now = Date.now();
-      const trimmedName = newEventName.trim();
-      const codePrefix = trimmedName
-        .replace(/[^a-zA-Z0-9]/g, '')
-        .toUpperCase()
-        .slice(0, 6);
-      const code = `${codePrefix || 'NODE'}${Math.floor(10 + Math.random() * 90)}`;
-      const createdEvent = {
-        id: `demo_event_${now}`,
-        code,
-        name: trimmedName,
-        description: 'Live demo event arena created from your device.',
-        venueName: newEventVenue.trim() || 'Current GPS Venue',
-        city: 'Istanbul',
-        geofenceRadiusMeters: 500,
-        startsAt: now,
-        endsAt: now + 8 * 3_600_000,
-        createdBy: profile?.uid ?? 'demo_user_01',
-        attendeeCount: 1,
-        roleBreakdown: { c_level: 0, leadership: 0, senior: 0, peer: 1 },
-        createdAt: now,
-      };
+  const handleLaunchEvent = async (payload: LaunchEventFormResult) => {
+    const now = Date.now();
+    const roleBreakdown = {
+      c_level: payload.organizerSeniority === 'c_level' ? 1 : 0,
+      leadership: payload.organizerSeniority === 'leadership' ? 1 : 0,
+      senior: payload.organizerSeniority === 'senior' ? 1 : 0,
+      peer: payload.organizerSeniority === 'peer' ? 1 : 0,
+    };
 
-      const state = useEventArenaStore.getState();
+    const createdEvent: NodeworkEvent = {
+      id: `${isDemoMode ? 'demo_event' : 'local_event'}_${now}`,
+      code: payload.code,
+      name: payload.name,
+      description: payload.description,
+      venueName: payload.venueName,
+      city: payload.city,
+      geofenceRadiusMeters: payload.geofenceRadiusMeters,
+      startsAt: payload.startsAt,
+      endsAt: payload.endsAt,
+      createdBy: profile?.uid ?? 'demo_user_01',
+      attendeeCount: 1,
+      roleBreakdown,
+      createdAt: now,
+      source: 'nodework',
+    };
+
+    const arenaState = useEventArenaStore.getState();
+    const creatorCheckIn = {
+      uid: profile?.uid ?? 'demo_user_01',
+      displayName: profile?.displayName ?? 'Operator',
+      photoUrl: profile?.photoUrl,
+      title: profile?.title || payload.organizerRole,
+      company: profile?.company,
+      seniority: payload.organizerSeniority,
+      checkedInAt: now,
+      gpsVerified: hasGpsFix || payload.geofenceRadiusMeters >= 50000,
+      peerConfirmationsCount: 0,
+      networkedCount: 0,
+      isCrowdVerified: false,
+    };
+
+    const creatorLeaderboard = {
+      uid: profile?.uid ?? 'demo_user_01',
+      displayName: profile?.displayName ?? 'Operator',
+      photoUrl: profile?.photoUrl,
+      score: 0,
+      tier: 'red_dwarf' as const,
+      connectionsCount: 0,
+      cLevelCount: 0,
+      updatedAt: now,
+    };
+
+    // Add to CHECK-IN discovery list if visibility is Public Radar
+    if (payload.visibility === 'public_radar') {
       useEventArenaStore.setState({
         nearbyEvents: [
           { event: createdEvent, distanceMeters: 0, isWithinGeofence: true },
-          ...state.nearbyEvents,
+          ...arenaState.nearbyEvents,
         ],
       });
-      state.enterDemoEvent(createdEvent, {
-        leaderboard: [
-          {
-            uid: profile?.uid ?? 'demo_user_01',
-            displayName: profile?.displayName ?? 'Beyza Kaya',
-            photoUrl: profile?.photoUrl,
-            score: 0,
-            tier: 'red_dwarf',
-            connectionsCount: 0,
-            cLevelCount: 0,
-            updatedAt: now,
-          },
-        ],
-        checkIns: [
-          {
-            uid: profile?.uid ?? 'demo_user_01',
-            displayName: profile?.displayName ?? 'Beyza Kaya',
-            photoUrl: profile?.photoUrl,
-            title: profile?.title,
-            company: profile?.company,
-            seniority: 'peer',
-            checkedInAt: now,
-            gpsVerified: true,
-            peerConfirmationsCount: 0,
-            networkedCount: 0,
-            isCrowdVerified: false,
-          },
-        ],
+    }
+
+    if (isDemoMode) {
+      arenaState.enterDemoEvent(createdEvent, {
+        leaderboard: [creatorLeaderboard],
+        checkIns: [creatorCheckIn],
         verifiedCards: [],
       });
-
-      setNewEventName('');
-      setNewEventVenue('');
+      useEventArenaStore.setState((s) => ({
+        checkedInEventIds: Array.from(
+          new Set([...s.checkedInEventIds, createdEvent.id, createdEvent.code.toUpperCase()])
+        ),
+      }));
+      useAuthStore.getState().awardNetworkPoints(20);
       setCreateModalOpen(false);
       setTab('leaderboard');
+      setToastMessage(`Launched ${createdEvent.name} (${createdEvent.code}) · +20 PTS`);
       return;
     }
-    try {
-      await createAndCheckIn({
-        name: newEventName,
-        venueName: newEventVenue || undefined,
-      });
-      setNewEventName('');
-      setNewEventVenue('');
-      setCreateModalOpen(false);
-    } catch (err) {
-      Alert.alert('Create Failed', err instanceof Error ? err.message : 'Could not create event.');
-    }
+
+    // Optimistic instant activation & check-in for signed-in users
+    useEventArenaStore.setState((s) => ({
+      activeEventId: createdEvent.id,
+      activeEvent: createdEvent,
+      leaderboard: [creatorLeaderboard],
+      checkIns: [creatorCheckIn],
+      verifiedCards: [],
+      checkedInEventIds: Array.from(
+        new Set([...s.checkedInEventIds, createdEvent.id, createdEvent.code.toUpperCase()])
+      ),
+    }));
+    useAuthStore.getState().awardNetworkPoints(20);
+    setCreateModalOpen(false);
+    setTab('leaderboard');
+    setToastMessage(`Launched ${createdEvent.name} (${createdEvent.code}) · +20 PTS`);
+
+    // Non-blocking background sync to Supabase
+    void createAndCheckIn({
+      name: payload.name,
+      description: payload.description,
+      venueName: payload.venueName,
+      geofenceRadiusMeters: payload.geofenceRadiusMeters,
+      startsAt: payload.startsAt,
+      endsAt: payload.endsAt,
+    }).catch((err) => {
+      console.warn('[EventArena] Background event creation sync skipped:', err);
+    });
   };
 
   const handleConfirmPresence = async (targetUid: string, targetName: string) => {
@@ -250,6 +278,12 @@ export default function EventArenaScreen() {
     }
   };
 
+  const openEventIntel = (event: NodeworkEvent, filter: EventIntelFilter = 'all') => {
+    Haptics.selectionAsync().catch(() => {});
+    setIntelInitialFilter(filter);
+    setInspectedEvent(event);
+  };
+
   const handleLeaveEvent = async () => {
     const eventTitle = activeEvent?.name ?? 'this event';
     await checkOut();
@@ -258,34 +292,16 @@ export default function EventArenaScreen() {
 
   const handleCheckInNearby = async (event: NodeworkEvent) => {
     try {
-      await checkInDiscovered(event);
-      setTab('leaderboard');
-      setToastMessage(`Checked in to ${event.name}.`);
+      const res = await checkInDiscovered(event);
+      setToastMessage(
+        res.pointsAwarded > 0
+          ? `Checked in to ${event.name} (+${res.pointsAwarded} NETWORK PTS)`
+          : `Checked in to ${event.name}.`
+      );
     } catch (err) {
-      Alert.alert(
-        'Check-In Failed',
+      setToastMessage(
         err instanceof Error ? err.message : 'Could not check in to this event.'
       );
-    }
-  };
-
-  const handleSyncLuma = async () => {
-    if (!lumaInput.trim()) return;
-    setSyncingLuma(true);
-    try {
-      const res = await syncLumaCalendar(lumaInput);
-      setLumaInput('');
-      setLumaSyncModalOpen(false);
-      setToastMessage(
-        `Synced ${res.events.length} ${res.events.length === 1 ? 'event' : 'events'} from ${res.sourceLabel}.`
-      );
-    } catch (err) {
-      Alert.alert(
-        'Luma Sync Failed',
-        err instanceof Error ? err.message : 'Could not import Luma calendar.'
-      );
-    } finally {
-      setSyncingLuma(false);
     }
   };
 
@@ -391,14 +407,20 @@ export default function EventArenaScreen() {
             <GlassBlockCard rimColor="rgba(192, 132, 252, 0.36)">
               <View style={{ gap: spacing.sm + 2 }}>
                 <View style={styles.eventTopRow}>
-                  <View style={styles.liveRow}>
+                  <View style={[styles.liveRow, { flex: 1, minWidth: 0 }]}>
                     <Radio size={13} color={colors.accentCrimson} />
-                    <TelemetryBadge label={activeEvent.code.toUpperCase()} tone="neutral" />
-                    <TelemetryBadge
-                      label={`${activeEvent.attendeeCount} ATTENDEES`}
-                      tone="neutral"
-                      icon={<Users size={10} color={colors.textSecondary} />}
-                    />
+                    <Pressable
+                      onPress={() => openEventIntel(activeEvent, 'all')}
+                      style={({ pressed }) => [pressed && { opacity: 0.72 }]}
+                      accessibilityRole="button"
+                      accessibilityLabel="Inspect event attendees"
+                    >
+                      <TelemetryBadge
+                        label={`${activeEvent.attendeeCount} ATTENDEES`}
+                        tone="neutral"
+                        icon={<Users size={10} color={colors.textSecondary} />}
+                      />
+                    </Pressable>
                   </View>
                   <Pressable onPress={handleLeaveEvent} hitSlop={8}>
                     <Text style={[typography.telemetryLabel, { color: colors.textSecondary }]}>
@@ -407,40 +429,104 @@ export default function EventArenaScreen() {
                   </Pressable>
                 </View>
 
-                <View style={{ gap: 3 }}>
-                  <Text style={[typography.h2, { fontSize: layout.h2FontSize }]}>
-                    {activeEvent.name}
-                  </Text>
-                  <View style={styles.venueRow}>
-                    <MapPin size={12} color={colors.accentCyan} />
-                    <Text style={typography.telemetryMeta} numberOfLines={1}>
-                      {activeEvent.venueName}
+                <Pressable
+                  onPress={() => openEventIntel(activeEvent, 'all')}
+                  style={({ pressed }) => [styles.heroTitlePressable, pressed && { opacity: 0.78 }]}
+                  accessibilityRole="button"
+                  accessibilityLabel="Inspect event overview"
+                >
+                  <View style={{ flex: 1, minWidth: 0, gap: 3 }}>
+                    <Text style={[typography.h2, { fontSize: layout.h2FontSize }]}>
+                      {activeEvent.name}
                     </Text>
+                    <View style={styles.venueRow}>
+                      <MapPin size={12} color={colors.accentCyan} />
+                      <Text style={[typography.telemetryMeta, { flex: 1 }]} numberOfLines={1}>
+                        {activeEvent.venueName}
+                      </Text>
+                    </View>
                   </View>
-                </View>
+                  <ChevronRight size={16} color={colors.textSecondary} />
+                </Pressable>
 
-                {/* Compact Role Breakdown */}
+                {/* Interactive Role Breakdown Tiles */}
                 <View style={styles.roleGrid}>
-                  <View style={[styles.roleBox, { borderColor: colors.crimsonBorder }]}>
+                  <Pressable
+                    onPress={() => openEventIntel(activeEvent, 'c_level')}
+                    style={({ pressed }) => [
+                      styles.roleBox,
+                      { borderColor: colors.crimsonBorder },
+                      pressed && styles.roleBoxPressed,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Inspect ${activeEvent.roleBreakdown.c_level} C-Level attendees`}
+                  >
+                    <View style={styles.roleCornerHint}>
+                      <ChevronRight size={9} color={colors.textSecondary} />
+                    </View>
                     <Text style={[styles.roleCount, { color: colors.accentCrimson }]}>
                       {activeEvent.roleBreakdown.c_level}
                     </Text>
-                    <Text style={typography.telemetryLabel}>C-LEVEL</Text>
-                  </View>
-                  <View style={styles.roleBox}>
+                    <Text style={typography.telemetryLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                      C-LEVEL
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => openEventIntel(activeEvent, 'leadership')}
+                    style={({ pressed }) => [
+                      styles.roleBox,
+                      pressed && styles.roleBoxPressed,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Inspect ${activeEvent.roleBreakdown.leadership} Leaders`}
+                  >
+                    <View style={styles.roleCornerHint}>
+                      <ChevronRight size={9} color={colors.textSecondary} />
+                    </View>
                     <Text style={[styles.roleCount, { color: colors.accentCyan }]}>
                       {activeEvent.roleBreakdown.leadership}
                     </Text>
-                    <Text style={typography.telemetryLabel}>LEADERS</Text>
-                  </View>
-                  <View style={styles.roleBox}>
+                    <Text style={typography.telemetryLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                      LEADERS
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => openEventIntel(activeEvent, 'senior')}
+                    style={({ pressed }) => [
+                      styles.roleBox,
+                      pressed && styles.roleBoxPressed,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Inspect ${activeEvent.roleBreakdown.senior} Senior attendees`}
+                  >
+                    <View style={styles.roleCornerHint}>
+                      <ChevronRight size={9} color={colors.textSecondary} />
+                    </View>
                     <Text style={styles.roleCount}>{activeEvent.roleBreakdown.senior}</Text>
-                    <Text style={typography.telemetryLabel}>SENIOR</Text>
-                  </View>
-                  <View style={styles.roleBox}>
+                    <Text style={typography.telemetryLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                      SENIOR
+                    </Text>
+                  </Pressable>
+
+                  <Pressable
+                    onPress={() => openEventIntel(activeEvent, 'peer')}
+                    style={({ pressed }) => [
+                      styles.roleBox,
+                      pressed && styles.roleBoxPressed,
+                    ]}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Inspect ${activeEvent.roleBreakdown.peer} Peers`}
+                  >
+                    <View style={styles.roleCornerHint}>
+                      <ChevronRight size={9} color={colors.textSecondary} />
+                    </View>
                     <Text style={styles.roleCount}>{activeEvent.roleBreakdown.peer}</Text>
-                    <Text style={typography.telemetryLabel}>PEERS</Text>
-                  </View>
+                    <Text style={typography.telemetryLabel} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.75}>
+                      PEERS
+                    </Text>
+                  </Pressable>
                 </View>
               </View>
             </GlassBlockCard>
@@ -574,14 +660,14 @@ export default function EventArenaScreen() {
           </View>
         ) : null}
 
-        {/* Tab 3: Event Check-In (GPS + Luma Calendar Sync) */}
+        {/* Tab 3: Event Check-In */}
         {tab === 'discover' ? (
           <View style={{ gap: spacing.sm + 2 }}>
-            {/* Luma Calendar & GPS Control Strip */}
+            {/* City & GPS Control Strip */}
             <GlassBlockCard rimColor="rgba(192, 132, 252, 0.34)">
               <View style={{ gap: spacing.sm }}>
-                <View style={styles.lumaHeaderStack}>
-                  <View style={{ gap: 2 }}>
+                <View style={styles.lumaHeaderRow}>
+                  <View style={{ flex: 1, minWidth: 0, gap: 2 }}>
                     <View style={styles.inlineRow}>
                       <Sparkles size={13} color="#D8B4FE" />
                       <Text
@@ -590,9 +676,7 @@ export default function EventArenaScreen() {
                         adjustsFontSizeToFit
                         minimumFontScale={0.78}
                       >
-                        {lumaLiveSynced
-                          ? `LUMA LIVE · ${nearbyCityLabel.toUpperCase()}`
-                          : `LUMA CALENDAR · ${nearbyCityLabel.toUpperCase()}`}
+                        EVENTS IN {nearbyCityLabel.toUpperCase()}
                       </Text>
                     </View>
                     <Text
@@ -605,28 +689,17 @@ export default function EventArenaScreen() {
                       {nearbyEvents.length} {nearbyEvents.length === 1 ? 'event' : 'events'} ready
                     </Text>
                   </View>
-                  <View style={styles.lumaActionRow}>
-                    <TelemetryButton
-                      label={loadingNearby ? 'SYNCING' : 'REFRESH'}
-                      onPress={() => refreshNearbyEvents(80, selectedLumaCity)}
-                      variant="carbon"
-                      size="sm"
-                      disabled={loadingNearby}
-                      style={{ flex: 1 }}
-                      icon={<RefreshCw size={11} color={colors.textSecondary} />}
-                    />
-                    <TelemetryButton
-                      label="LUMA SYNC"
-                      onPress={() => setLumaSyncModalOpen(true)}
-                      variant="cyan"
-                      size="sm"
-                      style={{ flex: 1 }}
-                      icon={<CalendarPlus size={11} color={colors.accentCyan} />}
-                    />
-                  </View>
+                  <TelemetryButton
+                    label={loadingNearby ? 'SYNCING' : 'REFRESH'}
+                    onPress={() => refreshNearbyEvents(80, selectedLumaCity)}
+                    variant="carbon"
+                    size="sm"
+                    disabled={loadingNearby}
+                    icon={<RefreshCw size={11} color={colors.textSecondary} />}
+                  />
                 </View>
 
-                {/* Luma Discover City Pills */}
+                {/* City Pills */}
                 <ScrollView
                   horizontal
                   showsHorizontalScrollIndicator={false}
@@ -661,9 +734,9 @@ export default function EventArenaScreen() {
             {nearbyEvents.length === 0 && !loadingNearby ? (
               <GlassBlockCard>
                 <View style={{ gap: spacing.xs }}>
-                  <Text style={typography.h3}>No Nearby Events Found</Text>
+                  <Text style={typography.h3}>No Events Found</Text>
                   <Text style={typography.bodyMuted}>
-                    Switch city above or sync any Luma Calendar link or .ics feed.
+                    Switch city above or tap REFRESH to scan again.
                   </Text>
                 </View>
               </GlassBlockCard>
@@ -674,7 +747,11 @@ export default function EventArenaScreen() {
                 activeEvent?.id === event.id ||
                 (activeEvent?.code &&
                   activeEvent.code.toUpperCase() === event.code.toUpperCase());
-              const isLuma = event.source === 'luma' || event.source === 'luma_ics';
+              const isCheckedIn =
+                Boolean(isActive) ||
+                checkedInEventIds.includes(event.id) ||
+                checkedInEventIds.includes(event.code.toUpperCase());
+              const isLumaCode = event.code.toUpperCase().startsWith('LUMA-');
               const distLabel =
                 distanceMeters === undefined
                   ? event.city || 'ONLINE'
@@ -687,26 +764,19 @@ export default function EventArenaScreen() {
                 <GlassBlockCard
                   key={event.id}
                   rimColor={
-                    isActive
-                      ? 'rgba(192, 132, 252, 0.58)'
-                      : isLuma
-                        ? 'rgba(165, 216, 230, 0.28)'
-                        : undefined
+                    isCheckedIn ? 'rgba(110, 231, 183, 0.52)' : undefined
                   }
                 >
                   <View style={{ gap: spacing.sm }}>
                     <View style={styles.eventTopRow}>
                       <View style={styles.badgeWrap}>
-                        {isLuma ? (
-                          <TelemetryBadge label="LUMA" tone="cyan" />
-                        ) : (
-                          <TelemetryBadge label="NODEWORK" tone="neutral" />
-                        )}
                         <TelemetryBadge
                           label={distLabel}
                           tone={isWithinGeofence ? 'cyan' : 'neutral'}
                         />
-                        <TelemetryBadge label={event.code.toUpperCase()} tone="neutral" />
+                        {!isLumaCode ? (
+                          <TelemetryBadge label={event.code.toUpperCase()} tone="neutral" />
+                        ) : null}
                       </View>
                     </View>
 
@@ -727,11 +797,7 @@ export default function EventArenaScreen() {
                           style={[typography.telemetryMeta, { flex: 1 }]}
                           numberOfLines={1}
                         >
-                          {[
-                            timeLabel,
-                            event.lumaCalendarName || event.lumaHosts?.[0],
-                            `${event.attendeeCount} attendees`,
-                          ]
+                          {[timeLabel, `${event.attendeeCount} attendees`]
                             .filter(Boolean)
                             .join(' · ')}
                         </Text>
@@ -739,31 +805,33 @@ export default function EventArenaScreen() {
                     </View>
 
                     <View style={styles.nearbyActionRow}>
-                      <TelemetryButton
-                        label={isActive ? 'CHECKED IN' : 'CHECK IN'}
-                        onPress={() => handleCheckInNearby(event)}
-                        disabled={Boolean(isActive) || busy}
-                        variant={isActive ? 'carbon' : 'cyan'}
-                        size="sm"
-                        style={{ flex: 1, minWidth: 92 }}
-                      />
+                      {isCheckedIn ? (
+                        <Pressable
+                          onPress={() => handleCheckInNearby(event)}
+                          style={styles.checkedInPillBtn}
+                          accessibilityRole="button"
+                          accessibilityLabel={`Checked in to ${event.name}`}
+                        >
+                          <Text style={styles.checkedInPillText}>CHECKED IN ✓</Text>
+                        </Pressable>
+                      ) : (
+                        <TelemetryButton
+                          label="CHECK IN"
+                          onPress={() => handleCheckInNearby(event)}
+                          disabled={busy}
+                          variant="cyan"
+                          size="sm"
+                          style={{ flex: 1, minWidth: 92 }}
+                        />
+                      )}
                       <Pressable
-                        onPress={() => setInspectedEvent(event)}
+                        onPress={() => openEventIntel(event, 'all')}
                         accessibilityLabel="Inspect Event"
                         accessibilityRole="button"
                         style={styles.inspectIconBtn}
                       >
                         <Eye size={15} color="#D8B4FE" />
                       </Pressable>
-                      {event.lumaUrl ? (
-                        <TelemetryButton
-                          label="LUMA"
-                          onPress={() => Linking.openURL(event.lumaUrl!).catch(() => {})}
-                          variant="carbon"
-                          size="sm"
-                          icon={<ExternalLink size={11} color={colors.textSecondary} />}
-                        />
-                      ) : null}
                       <TelemetryButton
                         label=".ICS"
                         onPress={() => handleExportICS(event)}
@@ -802,61 +870,21 @@ export default function EventArenaScreen() {
         />
       </TelemetryModal>
 
-      {/* Create Event Modal */}
-      <TelemetryModal
+      {/* Launch Event Arena Studio Modal */}
+      <LaunchEventModal
         visible={createModalOpen}
-        title="Launch Event Arena"
-        subtitle="AUTO-TAGS YOUR CURRENT GPS COORDINATES"
-        accent="crimson"
+        hasGpsFix={hasGpsFix}
+        defaultCityLabel={nearbyCityLabel}
+        busy={busy}
         onClose={() => setCreateModalOpen(false)}
-      >
-        <TelemetryInput
-          label="EVENT NAME"
-          value={newEventName}
-          onChangeText={setNewEventName}
-          placeholder="Istanbul Tech Summit 2026"
-        />
-        <TelemetryInput
-          label="VENUE NAME (OPTIONAL)"
-          value={newEventVenue}
-          onChangeText={setNewEventVenue}
-          placeholder="Zorlu PSM, Istanbul"
-        />
-        <TelemetryButton
-          label="CREATE & CHECK IN"
-          onPress={handleCreateEvent}
-          loading={busy}
-          variant="crimson"
-        />
-      </TelemetryModal>
-
-      {/* Sync Luma Calendar / Event / .ics Modal */}
-      <TelemetryModal
-        visible={lumaSyncModalOpen}
-        title="Sync Luma Calendar"
-        subtitle="LU.MA LINK, CALENDAR SLUG, OR .ICS FEED"
-        onClose={() => setLumaSyncModalOpen(false)}
-      >
-        <TelemetryInput
-          label="LUMA URL, SLUG, OR .ICS"
-          value={lumaInput}
-          onChangeText={setLumaInput}
-          placeholder="https://lu.ma/istanbul or https://api.lu.ma/ics/..."
-          autoCapitalize="none"
-          autoCorrect={false}
-        />
-        <TelemetryButton
-          label={syncingLuma ? 'SYNCING LUMA...' : 'IMPORT TO NEARBY'}
-          onPress={handleSyncLuma}
-          loading={syncingLuma}
-          variant="cyan"
-        />
-      </TelemetryModal>
+        onLaunch={handleLaunchEvent}
+      />
 
       {/* Event Intel Inspection Modal */}
       <EventIntelModal
         visible={Boolean(inspectedEvent)}
         event={inspectedEvent}
+        initialFilter={intelInitialFilter}
         isActive={Boolean(
           inspectedEvent &&
             (activeEvent?.id === inspectedEvent.id ||
@@ -896,16 +924,34 @@ const styles = StyleSheet.create({
   liveRow: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   venueRow: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   badgeWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.sm },
+  heroTitlePressable: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.xs,
+  },
   roleGrid: { flexDirection: 'row', gap: spacing.xs },
   roleBox: {
     flex: 1,
+    position: 'relative',
     backgroundColor: colors.bgCarbon,
     borderWidth: 1,
     borderColor: colors.borderTitanium,
     borderRadius: radii.sm,
     paddingVertical: 8,
+    paddingHorizontal: 4,
     alignItems: 'center',
     gap: 2,
+  },
+  roleBoxPressed: {
+    transform: [{ scale: 0.97 }],
+    borderColor: 'rgba(192, 132, 252, 0.65)',
+    backgroundColor: 'rgba(168, 85, 247, 0.14)',
+  },
+  roleCornerHint: {
+    position: 'absolute',
+    top: 4,
+    right: 4,
+    opacity: 0.65,
   },
   roleCount: {
     fontFamily: fonts.heading,
@@ -968,13 +1014,11 @@ const styles = StyleSheet.create({
     borderTopWidth: 1,
     borderTopColor: colors.borderTitanium,
   },
-  lumaHeaderStack: {
-    gap: spacing.xs + 2,
-  },
-  lumaActionRow: {
+  lumaHeaderRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: spacing.xs,
+    justifyContent: 'space-between',
+    gap: spacing.sm,
   },
   cityPillsRow: {
     flexDirection: 'row',
@@ -1016,5 +1060,23 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(168, 85, 247, 0.14)',
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  checkedInPillBtn: {
+    flex: 1,
+    minWidth: 108,
+    height: 34,
+    borderRadius: radii.sm,
+    borderWidth: 1.25,
+    borderColor: 'rgba(110, 231, 183, 0.6)',
+    backgroundColor: 'rgba(110, 231, 183, 0.14)',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 10,
+  },
+  checkedInPillText: {
+    fontFamily: fonts.mono,
+    fontSize: 11,
+    letterSpacing: 0.7,
+    color: colors.nodeSelected,
   },
 });

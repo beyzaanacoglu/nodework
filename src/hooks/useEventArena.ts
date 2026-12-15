@@ -36,6 +36,7 @@ export function useEventArena() {
     checkIns,
     verifiedCards,
     nearbyEvents,
+    checkedInEventIds,
     scannedContacts,
     loadingNearby,
     selectedLumaCity,
@@ -48,6 +49,7 @@ export function useEventArena() {
     refreshNearbyEvents: storeRefreshNearbyEvents,
     selectLumaCity: storeSelectLumaCity,
     syncLumaCalendar: storeSyncLumaCalendar,
+    optimisticCheckIn,
     setActiveEventId,
   } = useEventArenaStore();
 
@@ -61,9 +63,12 @@ export function useEventArena() {
     return subscribeUserScannedContacts(profile.uid);
   }, [isDemoMode, profile?.uid, hydrateActiveEvent, subscribeUserScannedContacts]);
 
-  // Subscribe to live room updates whenever activeEventId changes
+  // Subscribe to live room updates whenever activeEventId is a real Supabase UUID
   useEffect(() => {
     if (isDemoMode || !isSupabaseConfigured() || !activeEventId) return;
+    const isUuid =
+      /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(activeEventId);
+    if (!isUuid) return;
     return subscribeActiveEvent(activeEventId);
   }, [isDemoMode, activeEventId, subscribeActiveEvent]);
 
@@ -126,31 +131,44 @@ export function useEventArena() {
   );
 
   const handleCheckInDiscovered = useCallback(
-    async (event: NodeworkEvent) => {
+    async (event: NodeworkEvent): Promise<{ alreadyCheckedIn: boolean; pointsAwarded: number }> => {
       if (isDemoMode) {
-        useEventArenaStore.getState().enterDemoEvent(event);
-        return;
-      }
-      if (!profile) throw new Error('You must be signed in.');
-      setBusy(true);
-      setError(null);
-      try {
-        if (event.source === 'luma' || event.source === 'luma_ics') {
-          const { event: roomEvent } = await checkInToLumaEvent(event, profile);
-          setActiveEventId(roomEvent.id);
-        } else {
-          await checkInToEvent(event.id, profile);
-          setActiveEventId(event.id);
+        const res = optimisticCheckIn(event, profile);
+        useEventArenaStore.getState().enterDemoEvent(res.event);
+        const pts = res.alreadyCheckedIn ? 0 : 20;
+        if (pts > 0) {
+          useAuthStore.getState().awardNetworkPoints(pts);
         }
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : 'Check-in failed.';
-        setError(msg);
-        throw err;
-      } finally {
-        setBusy(false);
+        return { alreadyCheckedIn: res.alreadyCheckedIn, pointsAwarded: pts };
       }
+
+      // 1. Optimistic instant check-in (<100ms, never blocked by GPS distance or web geolocation)
+      const res = optimisticCheckIn(event, profile);
+      const pts = res.alreadyCheckedIn ? 0 : 20;
+      if (pts > 0) {
+        useAuthStore.getState().awardNetworkPoints(pts);
+      }
+
+      // 2. Non-blocking Supabase sync in background — never reverts optimistic UI state on mock/discovered events
+      if (profile && isSupabaseConfigured()) {
+        void (async () => {
+          try {
+            const isUuid =
+              /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(event.id);
+            if (!isUuid || event.source === 'luma' || event.source === 'luma_ics') {
+              await checkInToLumaEvent(event, profile);
+            } else {
+              await checkInToEvent(event.id, profile);
+            }
+          } catch (err) {
+            console.warn('[EventArena] Background Supabase check-in skipped:', err);
+          }
+        })();
+      }
+
+      return { alreadyCheckedIn: res.alreadyCheckedIn, pointsAwarded: pts };
     },
-    [isDemoMode, profile, setActiveEventId]
+    [isDemoMode, optimisticCheckIn, profile]
   );
 
   const refreshNearbyEvents = useCallback(
@@ -263,6 +281,7 @@ export function useEventArena() {
     checkIns,
     verifiedCards,
     nearbyEvents,
+    checkedInEventIds,
     scannedContacts,
     myLeaderboardEntry,
     myCheckIn,

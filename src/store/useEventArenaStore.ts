@@ -28,6 +28,7 @@ import {
   NodeworkEvent,
   PastEventSummary,
   ScannedContact,
+  UserProfile,
 } from '../types/models';
 
 export interface CachedEventRoom {
@@ -47,6 +48,7 @@ interface EventArenaState {
   pastEvents: PastEventSummary[];
   loadingPastEvents: boolean;
   nearbyEvents: DiscoveredEvent[];
+  checkedInEventIds: string[];
   scannedContacts: ScannedContact[];
   loadingNearby: boolean;
   selectedLumaCity: string;
@@ -69,6 +71,10 @@ interface EventArenaState {
     citySlug: string,
     options?: { isDemoMode?: boolean }
   ) => Promise<DiscoveredEvent[]>;
+  optimisticCheckIn: (
+    event: NodeworkEvent,
+    user?: UserProfile | null
+  ) => { alreadyCheckedIn: boolean; event: NodeworkEvent };
   refreshPastEvents: (uid: string) => Promise<PastEventSummary[]>;
   setActiveEventId: (eventId: string | null) => void;
   enterDemoEvent: (event: NodeworkEvent, fallbackRoom?: CachedEventRoom) => void;
@@ -88,6 +94,7 @@ export const useEventArenaStore = create<EventArenaState>((set, get) => ({
   pastEvents: [],
   loadingPastEvents: false,
   nearbyEvents: [],
+  checkedInEventIds: [],
   scannedContacts: [],
   loadingNearby: false,
   selectedLumaCity: 'istanbul',
@@ -176,6 +183,90 @@ export const useEventArenaStore = create<EventArenaState>((set, get) => ({
       isDemoMode: options?.isDemoMode,
     });
     return result;
+  },
+
+  optimisticCheckIn: (event: NodeworkEvent, user?: UserProfile | null) => {
+    const state = get();
+    const codeKey = event.code.toUpperCase();
+    const alreadyCheckedIn =
+      state.checkedInEventIds.includes(event.id) ||
+      state.checkedInEventIds.includes(codeKey);
+
+    const updatedEvent: NodeworkEvent = alreadyCheckedIn
+      ? event
+      : {
+          ...event,
+          attendeeCount: event.attendeeCount + 1,
+          roleBreakdown: {
+            ...event.roleBreakdown,
+            peer: event.roleBreakdown.peer + 1,
+          },
+        };
+
+    const nextCheckedInIds = alreadyCheckedIn
+      ? state.checkedInEventIds
+      : Array.from(new Set([...state.checkedInEventIds, event.id, codeKey]));
+
+    const nextNearby = state.nearbyEvents.map((item) =>
+      item.event.id === event.id || item.event.code.toUpperCase() === codeKey
+        ? { ...item, event: updatedEvent }
+        : item
+    );
+
+    const cachedRoom = state.roomCacheByEventId[event.id];
+    const now = Date.now();
+    const baseCheckIns = cachedRoom?.checkIns ?? [];
+    const hasMeInCheckIns = user ? baseCheckIns.some((c) => c.uid === user.uid) : true;
+    const nextCheckIns: EventCheckIn[] =
+      user && !hasMeInCheckIns
+        ? [
+            {
+              uid: user.uid,
+              displayName: user.displayName,
+              photoUrl: user.photoUrl,
+              title: user.title,
+              company: user.company,
+              seniority: 'peer',
+              checkedInAt: now,
+              gpsVerified: true,
+              peerConfirmationsCount: 0,
+              networkedCount: 0,
+              isCrowdVerified: false,
+            },
+            ...baseCheckIns,
+          ]
+        : baseCheckIns;
+
+    const baseLeaderboard = cachedRoom?.leaderboard ?? [];
+    const hasMeInLeaderboard = user ? baseLeaderboard.some((l) => l.uid === user.uid) : true;
+    const nextLeaderboard: EventLeaderboardEntry[] =
+      user && !hasMeInLeaderboard
+        ? [
+            ...baseLeaderboard,
+            {
+              uid: user.uid,
+              displayName: user.displayName,
+              photoUrl: user.photoUrl,
+              score: 0,
+              tier: 'red_dwarf',
+              connectionsCount: 0,
+              cLevelCount: 0,
+              updatedAt: now,
+            },
+          ]
+        : baseLeaderboard;
+
+    set({
+      activeEventId: updatedEvent.id,
+      activeEvent: updatedEvent,
+      checkedInEventIds: nextCheckedInIds,
+      nearbyEvents: nextNearby,
+      checkIns: nextCheckIns,
+      leaderboard: nextLeaderboard,
+      verifiedCards: cachedRoom?.verifiedCards ?? [],
+    });
+
+    return { alreadyCheckedIn, event: updatedEvent };
   },
 
   refreshPastEvents: async (uid: string) => {
@@ -284,6 +375,7 @@ export const useEventArenaStore = create<EventArenaState>((set, get) => ({
       pastEvents: [],
       loadingPastEvents: false,
       nearbyEvents: [],
+      checkedInEventIds: [],
       scannedContacts: [],
       loadingNearby: false,
       selectedLumaCity: 'istanbul',
